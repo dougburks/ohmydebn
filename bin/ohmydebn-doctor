@@ -114,7 +114,8 @@ if [ -f "$OS_RELEASE" ]; then
   kali) [ "${VERSION_CODENAME:-}" = kali-rolling ] && DISTRO_OK=true ;;
   parrot) [ "${VERSION_CODENAME:-}" = echo ] && DISTRO_OK=true ;;
   ubuntu) case "${VERSION_CODENAME:-}" in noble | resolute) DISTRO_OK=true ;; esac ;;
-  pop | zorin) [ "${UBUNTU_CODENAME:-}" = noble ] && DISTRO_OK=true ;;
+  pop) case "${UBUNTU_CODENAME:-}" in noble | resolute) DISTRO_OK=true ;; esac ;;
+  zorin) [ "${UBUNTU_CODENAME:-}" = noble ] && DISTRO_OK=true ;;
   esac
   if [ "$DISTRO_OK" = true ]; then ok "supported distro"; else fail "supported distro" "install.sh would warn: unsupported"; fi
   # install.sh adds Debian's sources on Debian-based distros only: mixing

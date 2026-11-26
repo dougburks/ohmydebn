@@ -150,6 +150,13 @@ run_scenario "Pop!_OS 24.04 (Ubuntu noble-based, ID=pop)" "yes" \
   'NAME="Pop!_OS"' 'VERSION="24.04 LTS"' "ID=pop" 'ID_LIKE="ubuntu debian"' 'VERSION_ID="24.04"' \
   "VERSION_CODENAME=noble" "UBUNTU_CODENAME=noble"
 
+# Pop!_OS 26.04's os-release, from a real install.
+run_scenario "Pop!_OS 26.04 (Ubuntu resolute-based, ID=pop)" "yes" \
+  'NAME="Pop!_OS"' 'VERSION="26.04 LTS"' "ID=pop" 'ID_LIKE="ubuntu debian"' 'PRETTY_NAME="Pop!_OS 26.04 LTS"' \
+  'VERSION_ID="26.04"' 'HOME_URL="https://pop.system76.com"' 'SUPPORT_URL="https://support.system76.com"' \
+  'BUG_REPORT_URL="https://github.com/pop-os/pop/issues"' 'PRIVACY_POLICY_URL="https://system76.com/privacy"' \
+  "VERSION_CODENAME=resolute" "UBUNTU_CODENAME=resolute" "LOGO=distributor-logo-pop-os"
+
 run_scenario "Pop!_OS 22.04 (unsupported release)" "no" \
   'NAME="Pop!_OS"' "ID=pop" 'ID_LIKE="ubuntu debian"' "VERSION_CODENAME=jammy" "UBUNTU_CODENAME=jammy"
 
@@ -160,6 +167,11 @@ run_scenario "Zorin OS 18 (Ubuntu noble-based, ID=zorin)" "yes" \
 
 run_scenario "Zorin OS 17 (unsupported release)" "no" \
   'NAME="Zorin OS"' "ID=zorin" 'ID_LIKE="ubuntu debian"' "VERSION_CODENAME=jammy" "UBUNTU_CODENAME=jammy"
+
+# Pop!_OS and Zorin OS share a case in install.sh, but only Pop!_OS has a
+# resolute-based release that OhMyDebn supports.
+run_scenario "Zorin OS on resolute (no such release supported)" "no" \
+  'NAME="Zorin OS"' "ID=zorin" 'ID_LIKE="ubuntu debian"' "VERSION_CODENAME=resolute" "UBUNTU_CODENAME=resolute"
 
 # --- apt sources: only Debian's are ever repaired; every other distro's are kept ---
 # OHMYDEBN_TEST_APT_DIR points install.sh's sources check at a scratch
@@ -203,6 +215,9 @@ run_sources_scenario() {
 
 run_sources_scenario "Pop!_OS 24.04 (ID=pop, ID_LIKE=ubuntu)" "kept" \
   'NAME="Pop!_OS"' "ID=pop" 'ID_LIKE="ubuntu debian"' "VERSION_CODENAME=noble" "UBUNTU_CODENAME=noble"
+
+run_sources_scenario "Pop!_OS 26.04 (ID=pop, ID_LIKE=ubuntu)" "kept" \
+  'NAME="Pop!_OS"' "ID=pop" 'ID_LIKE="ubuntu debian"' "VERSION_CODENAME=resolute" "UBUNTU_CODENAME=resolute"
 
 run_sources_scenario "Zorin OS 18 (ID=zorin, ID_LIKE=ubuntu)" "kept" \
   'NAME="Zorin OS"' "ID=zorin" 'ID_LIKE="ubuntu debian"' "VERSION_CODENAME=noble" "UBUNTU_CODENAME=noble"

@@ -87,9 +87,12 @@ if [ -f "$OS_RELEASE" ]; then
   pop | zorin)
     # Pop!_OS and Zorin OS are built on Ubuntu (ID_LIKE="ubuntu debian").
     # Their own VERSION_CODENAME happens to match Ubuntu's, but
-    # UBUNTU_CODENAME is the one that names the base: Zorin OS 18 is noble,
-    # Zorin OS 17 jammy.
-    [ "$UBUNTU_CODENAME" = "noble" ] && DISTRO_OK=true
+    # UBUNTU_CODENAME is the one that names the base: Pop!_OS 26.04 is
+    # resolute, Zorin OS 18 noble, Zorin OS 17 jammy. Zorin has no
+    # resolute-based release yet.
+    case "$ID:$UBUNTU_CODENAME" in
+    pop:noble | pop:resolute | zorin:noble) DISTRO_OK=true ;;
+    esac
     ;;
   ubuntu)
     case "$VERSION_CODENAME" in
@@ -115,7 +118,7 @@ elif [ "$DISTRO_OK" = false ] && [ "$ASSUME_YES" = false ]; then
   cat <<EOF
 WARNING!
 
-OhMyDebn is designed for Debian 13, Devuan 6, LCOS, Linux Mint 22/27, Linux Mint Debian Edition 7, Kali Linux (Rolling), MX Linux 25, Parrot OS 7, Pop!_OS 24.04, Raspberry Pi OS, Ubuntu 24.04/26.04, and Zorin OS 18.
+OhMyDebn is designed for Debian 13, Devuan 6, LCOS, Linux Mint 22/27, Linux Mint Debian Edition 7, Kali Linux (Rolling), MX Linux 25, Parrot OS 7, Pop!_OS 24.04/26.04, Raspberry Pi OS, Ubuntu 24.04/26.04, and Zorin OS 18.
 
 Trying to install OhMyDebn on anything else is untested and unsupported.
 

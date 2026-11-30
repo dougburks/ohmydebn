@@ -6,7 +6,7 @@ IMAGE_PREFIX="ghcr.io/dougburks/so-crates"
 # same value; tests/unit/test-socrates-cleanup.sh checks they match). It's
 # always kept as well as the newest: after a run of another tag it used to
 # be removed as "older", and the next normal launch downloaded it again.
-DEFAULT_IMAGE="$IMAGE_PREFIX@sha256:5aaa7e9c2f74028e0492da649b3b71ec42e8c91dc676a3523fabe20c024e1d0f"
+DEFAULT_IMAGE="$IMAGE_PREFIX@sha256:27c8de01f69413c965d45139a2465183bedc15564ce74d94f244e3967665efae"
 FORCE=false
 
 usage() {

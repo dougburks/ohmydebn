@@ -18,7 +18,7 @@ fi
 mkdir -p ~/socrates-data
 
 IMAGE_REPO="ghcr.io/dougburks/so-crates"
-DEFAULT_IMAGE="$IMAGE_REPO@sha256:5aaa7e9c2f74028e0492da649b3b71ec42e8c91dc676a3523fabe20c024e1d0f"
+DEFAULT_IMAGE="$IMAGE_REPO@sha256:27c8de01f69413c965d45139a2465183bedc15564ce74d94f244e3967665efae"
 
 if [[ -n "${1:-}" ]]; then
   IMAGE="$IMAGE_REPO:$1"

@@ -15,6 +15,15 @@
 
 set -uo pipefail
 
+# GNU dd where it's installed beside another: Ubuntu 26.04 (and Linux
+# Mint 27 and Pop!_OS 26.04 on it) make uutils' Rust rewrite the dd on
+# PATH, and its iflag=direct reads fail with "IO error: Invalid input",
+# so the read phase measured nothing and showed 0. GNU coreutils stays
+# installed there as gnu-coreutils, with every command prefixed "gnu".
+# Both phases use the same dd, so they measure alike.
+DD="dd"
+[[ -x /usr/bin/gnudd ]] && DD=/usr/bin/gnudd
+
 phase="$1"
 file="$2"
 chunk_mb=4
@@ -22,10 +31,10 @@ chunk_mb=4
 if [[ "$phase" == "write" ]]; then
   chunk_file="$3"
   while true; do
-    dd if="$chunk_file" of="$file" bs=${chunk_mb}M oflag=direct conv=notrunc status=none 2>/dev/null || exit 0
+    "$DD" if="$chunk_file" of="$file" bs=${chunk_mb}M oflag=direct conv=notrunc status=none 2>/dev/null || exit 0
   done
 else
   while true; do
-    dd if="$file" of=/dev/null bs=${chunk_mb}M iflag=direct status=none 2>/dev/null || exit 0
+    "$DD" if="$file" of=/dev/null bs=${chunk_mb}M iflag=direct status=none 2>/dev/null || exit 0
   done
 fi

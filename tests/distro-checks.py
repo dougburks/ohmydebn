@@ -98,12 +98,20 @@ DISTROS = {
                  pins=MINT_PIN, base=["xorg", "mint-meta-cinnamon"]),
     "mint": dict(sources=ubuntu("noble") + ["deb http://packages.linuxmint.com zena main upstream import backport"],
                  pins=MINT_PIN, base=["mint-meta-cinnamon"]),
+    # Mint 27 is Ubuntu 26.04 "resolute" underneath, as Mint 22 is 24.04.
+    "mint27": dict(sources=ubuntu("resolute") + ["deb http://packages.linuxmint.com adrien main upstream import backport"],
+                   pins=MINT_PIN, base=["mint-meta-cinnamon"]),
     "ubuntu-noble": dict(sources=ubuntu("noble"), base=["ubuntu-desktop-minimal"]),
     "ubuntu-resolute": dict(sources=ubuntu("resolute"), base=["ubuntu-desktop-minimal"]),
     "pop": dict(sources=ubuntu("noble", "http://apt.pop-os.org/ubuntu", "http://apt.pop-os.org/ubuntu")
                 + ["deb http://apt.pop-os.org/release noble main",
                    "deb http://apt.pop-os.org/proprietary noble main"],
                 pins=[("apt.pop-os.org/release", 1001)], base=["pop-desktop"]),
+    # Pop!_OS 26.04 is Ubuntu 26.04 "resolute" underneath, as 24.04 is noble.
+    "pop26": dict(sources=ubuntu("resolute", "http://apt.pop-os.org/ubuntu", "http://apt.pop-os.org/ubuntu")
+                  + ["deb http://apt.pop-os.org/release resolute main",
+                     "deb http://apt.pop-os.org/proprietary resolute main"],
+                  pins=[("apt.pop-os.org/release", 1001)], base=["pop-desktop"]),
     "kali": dict(sources=["deb http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware"],
                  base=["kali-desktop-xfce"]),
     "parrot": dict(sources=[f"deb https://deb.parrot.sh/parrot {s} main contrib non-free non-free-firmware"

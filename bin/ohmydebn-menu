@@ -138,22 +138,6 @@ stop_persistent_picker() {
   PICKER_PID=""
 }
 
-# Captured once, here, before the picker (persistent or any later one-shot
-# fallback) ever appears - this is the window that will transiently
-# regain focus the moment the picker closes (its own close is deferred,
-# see ohmydebn-menu-picker's CLOSE_DELAY_MS comment), before whatever a
-# leaf pick actually launches has opened its own window. If a case arm
-# below launches one of the *-tiled scripts, that script's own
-# ohmydebn-launch-tiled call needs to know this ID so it doesn't mistake
-# the picker closing and this window transiently regaining focus for the
-# launched app appearing - see ohmydebn-launch-tiled's own comment on
-# OHMYDEBN_LAUNCH_TILED_EXCLUDE_WIN. Note this is NOT the picker's own
-# window - that's already excluded for free, since it's what
-# ohmydebn-launch-tiled's own PREV_WIN capture sees moments later while
-# the picker is still up.
-export OHMYDEBN_LAUNCH_TILED_EXCLUDE_WIN
-OHMYDEBN_LAUNCH_TILED_EXCLUDE_WIN=$(/usr/bin/xdotool getactivewindow 2>/dev/null) || true
-
 start_persistent_picker || true # non-fatal: get_picker_result below falls back to a one-shot spawn for the whole session if this didn't work
 
 trap 'rm -f "$MENU_JUMP_QUEUE_FILE"; stop_persistent_picker' EXIT
@@ -479,9 +463,9 @@ show_capture_menu() {
 show_screenshot_menu() {
   menu "Screenshot" "  Region\n  Window\n  Display"
   case "$MENU_RESULT" in
-  *Region*) /usr/bin/xdotool key Shift+Print ;;
-  *Window*) /usr/bin/xdotool key Alt+Print ;;
-  *Display*) /usr/bin/xdotool key Print ;;
+  *Region*) /usr/share/ohmydebn/bin/ohmydebn-screenshot region ;;
+  *Window*) /usr/share/ohmydebn/bin/ohmydebn-screenshot window ;;
+  *Display*) /usr/share/ohmydebn/bin/ohmydebn-screenshot display ;;
   *) show_capture_menu ;;
   esac
 }
@@ -489,7 +473,7 @@ show_screenshot_menu() {
 show_screenrecord_menu() {
   menu "Screenrecord" "  Cinnamon Recorder Start/Stop\n  SimpleScreenRecorder"
   case "$MENU_RESULT" in
-  *Start*) /usr/bin/xdotool key Shift+Ctrl+Alt+R ;;
+  *Start*) /usr/share/ohmydebn/bin/ohmydebn-cinnamon-recorder ;;
   *Simple*) /usr/share/ohmydebn/bin/ohmydebn-simplescreenrecorder ;;
   *) show_capture_menu ;;
   esac
@@ -506,12 +490,13 @@ show_install_menu() {
 }
 
 show_office_menu() {
-  menu "Office" "  LibreOffice Suite\n  Calligra Suite\n  Gnumeric\n  AbiWord\n󱧃  Sign a PDF"
+  menu "Office" "  LibreOffice Suite\n  Calligra Suite\n  Gnumeric\n  AbiWord\n󰽉  Xournal++\n󱧃  Sign a PDF"
   case "$MENU_RESULT" in
   *LibreOffice*) /usr/share/ohmydebn/bin/ohmydebn-libreoffice ;;
   *Calligra*) /usr/share/ohmydebn/bin/ohmydebn-calligra ;;
   *Gnumeric*) /usr/share/ohmydebn/bin/ohmydebn-gnumeric ;;
   *AbiWord*) /usr/share/ohmydebn/bin/ohmydebn-abiword ;;
+  *Xournal*) /usr/share/ohmydebn/bin/ohmydebn-xournalpp ;;
   *Sign*) /usr/share/ohmydebn/bin/ohmydebn-pdf-sign ;;
   *) show_apps_menu ;;
   esac
@@ -795,12 +780,28 @@ show_appearance_menu() {
   esac
 }
 
+# System > Relaunch. Its own function, not inline in show_system_menu's
+# case: ohmydebn-menu-tree reads each arm as one "*Label*) command ;;" line,
+# and a multi-line arm dropped Relaunch (and the arms after it) from the
+# menu search. cinnamon --replace hands an X11 window manager's job to a
+# fresh Cinnamon; in a Wayland session Cinnamon is the display server
+# itself, and can't be replaced without ending the session and every app
+# in it.
+relaunch_cinnamon() {
+  if [ "${XDG_SESSION_TYPE:-}" = wayland ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    command -v notify-send >/dev/null 2>&1 &&
+      notify-send -i ohmydebn "OhMyDebn" "Cinnamon can't be relaunched in a Wayland session. Log out and back in instead." -t 5000
+  else
+    /usr/bin/cinnamon --replace &
+  fi
+}
+
 show_system_menu() {
   menu "System" "  Lock\n󰤄  Suspend\n  Relaunch\n󰜉  Restart\n󰐥  Shutdown"
   case "$MENU_RESULT" in
   *Lock*) cinnamon-screensaver-command -l ;;
   *Suspend*) /usr/share/ohmydebn/bin/ohmydebn-power suspend ;;
-  *Relaunch*) /usr/bin/cinnamon --replace & ;;
+  *Relaunch*) relaunch_cinnamon ;;
   *Restart*) /usr/share/ohmydebn/bin/ohmydebn-power reboot ;;
   *Shutdown*) /usr/share/ohmydebn/bin/ohmydebn-power poweroff ;;
   *) show_main_menu ;;
@@ -869,6 +870,45 @@ pick_default_agent() {
   return 0
 }
 
+# The panel's AI button (the robot after the OhMyDebn Menu's grin, via
+# `ohmydebn-menu ai-button`): open the assistant Super + A opens, start it
+# on making something or fixing a problem, or pick another. Built at
+# runtime (it names the current assistant), so not a show_*_menu function,
+# and it branches with if (see AGENTS.md).
+#
+# The starters are prompts the assistant gets as its first message
+# (ohmydebn-ai <prompt>). Each asks the user what they want first, and
+# points at the OhMyDebn skill's guide, which the assistant finds through
+# the skill links (install/config/ohmydebn-ai-skill.sh).
+AI_THEME_PROMPT="Make me a new OhMyDebn theme. Ask me what look or inspiration I have in mind, then build it following the OhMyDebn skill's guide to making a new theme, and switch to it."
+AI_APP_PROMPT="Make me a new app for my OhMyDebn desktop. Ask me what it should do, then build it following the OhMyDebn skill's guide to making an app, so it shows up in the Cinnamon menu."
+AI_FIX_PROMPT="Something on my OhMyDebn desktop isn't working right. Run ohmydebn-doctor, explain anything it reports in plain language, and ask me what I'm seeing. Then fix it following the OhMyDebn skill's guide to fixing a problem, and ask me before you change anything."
+
+ai_button_menu() {
+  local name open items
+  name=$(/usr/share/ohmydebn/bin/ohmydebn-ai --which)
+  if [[ -n "$name" ]]; then
+    open="Open $(/usr/share/ohmydebn/bin/ohmydebn-ai-set-default --display-name "$name")"
+  else
+    open="Choose an AI assistant"
+  fi
+  items="󱚤  $open\n󰏘  Make a theme\n󰣆  Make an app\n󰓣  Fix my desktop"
+  [[ -n "$name" ]] && items+="\n󰓡  Choose another assistant"
+  menu "AI" "$items"
+  if [[ "$MENU_RESULT" == *"$open" ]]; then
+    /usr/share/ohmydebn/bin/ohmydebn-ai
+  elif [[ "$MENU_RESULT" == *"Make a theme" ]]; then
+    /usr/share/ohmydebn/bin/ohmydebn-ai "$AI_THEME_PROMPT"
+  elif [[ "$MENU_RESULT" == *"Make an app" ]]; then
+    /usr/share/ohmydebn/bin/ohmydebn-ai "$AI_APP_PROMPT"
+  elif [[ "$MENU_RESULT" == *"Fix my desktop" ]]; then
+    /usr/share/ohmydebn/bin/ohmydebn-ai "$AI_FIX_PROMPT"
+  elif [[ "$MENU_RESULT" == *"Choose another assistant" ]]; then
+    show_ai_menu
+  fi
+  return 0
+}
+
 pick_default_browser() {
   local current pkg label result items=""
   local -A pkg_of=()
@@ -928,4 +968,13 @@ go_to_menu() {
   esac
 }
 
+# `ohmydebn-menu ai` opens on Apps > AI: ohmydebn-ai's first-use choice,
+# when no AI assistant has been picked or installed yet. `ohmydebn-menu
+# ai-button` is the panel's AI button (ai_button_menu). The last line
+# stays a bare `show_main_menu`: tests strip it to source this file for its
+# functions.
+case "${1:-}" in
+ai) show_ai_menu; exit ;;
+ai-button) ai_button_menu; exit ;;
+esac
 show_main_menu

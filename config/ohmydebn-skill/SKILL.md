@@ -55,7 +55,7 @@ This directory contains OhMyDebn's source files managed by the ohmydebn deb pack
 
 **OhMyDebn Features:**
 - **Desktop Effects**: Enabled by default, disable via System Settings → Effects
-- **AI assistants**: optional installs from Apps > AI (OpenCode and OpenCode Desktop, Claude Code, Codex, Grok Build, Crush, Pi, Oh My Pi, T3 Code and more). `Super + A` opens the default one, chosen in Setup > Defaults > Agent (OpenCode until changed). `Super` + the key left of `1` (`ohmydebn-console`) toggles a drop-down console running the default terminal assistant (or a shell), which keeps running while hidden. Installed ones are kept current via `ohmydebn-update`
+- **AI assistants**: optional installs from Apps > AI (OpenCode and OpenCode Desktop, Claude Code, Codex, Grok Build, Crush, Pi, Oh My Pi, T3 Code and more). `Super + A` opens the default one, chosen in Setup > Defaults > Agent (OpenCode until changed; with none chosen and OpenCode not installed, it opens Apps > AI to pick one). `Super` + the key left of `1` (`ohmydebn-console`) toggles a drop-down console running the default terminal assistant (or a shell), which keeps running while hidden. Installed ones are kept current via `ohmydebn-update`
 - **Apps Menu**: GTK app launcher (`ohmydebn-menu-picker --apps`), `Super + R` or OhMyDebn Menu → Apps → Other Apps
 
 ## System Architecture
@@ -116,7 +116,7 @@ or browse everything with `dconf-editor` / `dconf dump /org/cinnamon/`.
 
 **Key behaviors:**
 - Cinnamon auto-reloads most settings changes (no restart needed)
-- Use `Ctrl + Alt + Escape` to restart Cinnamon desktop
+- Use `Ctrl + Alt + Escape` to restart Cinnamon desktop. In a Wayland session (`$XDG_SESSION_TYPE` is `wayland`), Cinnamon can't restart without ending the session: log out and back in instead
 - Use `ohmydebn-reset-config` to reset OhMyDebn's app config files (terminal, shell, editor and the like) to defaults; desktop settings are left alone
 
 ### Nemo File Manager
@@ -215,7 +215,39 @@ cp ~/.config/alacritty/alacritty.toml ~/.config/alacritty/alacritty.toml.bak.$(d
 4. Download a matching background (or several) from the internet and put them in ~/.config/ohmydebn/themes/[name-of-new-theme]/backgrounds/
 5. When done with the theme, run ohmydebn-theme-set "Name of new theme"
 
-### Pattern 3: Reset to Defaults -- ALWAYS SEEK USER CONFIRMATION BEFORE RUNNING
+### Pattern 3: Make an app
+
+For "make me an app" requests, including the AI button's Make an app.
+
+1. Ask what the app should do, and whether it belongs in a window or a terminal. Keep it small: a Bash or Python 3 script. For a window, use GTK 3 through PyGObject (`python3-gi`, which OhMyDebn installs); for a terminal app, plain text or `gum`.
+2. Put the program in `~/.local/bin/<name>` (create the folder if needed) and make it executable. Python scripts start with `#!/usr/bin/python3`.
+3. If it needs a package that isn't installed, ask the user first, then install it with `sudo apt install <package>` from the distro's own repositories. Never use `curl | bash`, `pip install --user` or a downloaded binary.
+4. Add a launcher at `~/.local/share/applications/<name>.desktop` so it appears in the Cinnamon menu straight away:
+   ```ini
+   [Desktop Entry]
+   Type=Application
+   Name=<Name>
+   Comment=<What it does>
+   Exec=/home/<user>/.local/bin/<name>
+   Icon=<an icon theme name, such as accessories-text-editor>
+   Terminal=false
+   Categories=Utility;
+   ```
+   Use the full path in `Exec` (no `~`). A terminal app gets `Terminal=true`.
+5. To match the current theme's colors, read them from `~/.config/ohmydebn/current/theme/colors.toml` when the app starts.
+6. Run it once to check it works, then tell the user its name in the Cinnamon menu.
+
+### Pattern 4: Fix a problem
+
+For "something isn't working" requests, including the AI button's Fix my desktop.
+
+1. Run `ohmydebn-doctor` (it only reads, and needs no sudo). It prints one line per check, `ok`, `FAIL` or `skip`, and most `FAIL` lines end with the command that fixes them. Don't pass `--exercise-tiling` unless the user asks for it: that opens terminal windows and changes the tiling mode while it runs.
+2. Explain each `FAIL` in plain language, then ask what the user is seeing. Their problem may be something the doctor doesn't check, and a `FAIL` may be unrelated to it.
+3. Fix the smallest thing that explains the problem, and say what you'll change before you change it. Ask before running anything with `sudo`, and back up a config file before editing it (Pattern 1).
+4. Run `ohmydebn-doctor` again, and check with the user that the problem is gone.
+5. Don't reach for `ohmydebn-reset-config` (Pattern 5) or a reinstall unless the targeted fixes failed, and only once the user agrees.
+
+### Pattern 5: Reset to Defaults -- ALWAYS SEEK USER CONFIRMATION BEFORE RUNNING
 
 When customizations go wrong:
 
@@ -252,7 +284,7 @@ ohmydebn-theme-install <url>     # Install from git repo
 - Background switching: OhMyDebn Menu → Appearance → Background or `Ctrl + Super + B` opens the theme carousel (Up/Down picks a background), or run `ohmydebn-theme-bg-next`. Each theme remembers its last background
 - Build custom themes: `Ctrl + Shift + A` (Aether theme builder)
 - Browse more themes: press B in the theme carousel (`Ctrl + Super + T`)
-- Theme intros: switching themes and logging in play a short intro that fades into the background: the background itself at twilight with the light arriving and a shimmer, drawn live, or for some Omarchy backgrounds Omarchy's own clip. Turn them off or on with `ohmydebn-theme-intro-toggle` (Appearance > Theme Intros). A user's own background in `~/.config/ohmydebn/backgrounds/<theme>/` can have its own clip at `intros/<same name>.webm` (WebM/VP9; an .mp4 may not play, and a clip that can't play falls back to the drawn intro)
+- Theme intros: switching themes and logging in play a short intro on the desktop, behind the open windows, that fades into the background: the background itself at twilight with the light arriving and a shimmer, drawn live, or for some Omarchy backgrounds Omarchy's own clip. Turn them off or on with `ohmydebn-theme-intro-toggle` (Appearance > Theme Intros). A user's own background in `~/.config/ohmydebn/backgrounds/<theme>/` can have its own clip at `intros/<same name>.webm` (WebM/VP9; an .mp4 may not play, and a clip that can't play falls back to the drawn intro)
 
 ### Keybindings
 
@@ -305,7 +337,7 @@ information when it frees a key.
 
 ### Display/Monitors
 
-Configure through Cinnamon Settings > Displays or via command line:
+Configure through Cinnamon Settings > Displays, or via command line in an X11 session (`xrandr` can't configure displays in Cinnamon's Wayland session; use Displays there):
 ```bash
 # List displays
 xrandr
@@ -397,7 +429,12 @@ System control (lock, shutdown, reboot) is handled through:
 
 ## Troubleshooting
 
+Start with Pattern 4 (Fix a problem); the reset and the reinstall are last resorts.
+
 ```bash
+# Check the installation (read-only)
+ohmydebn-doctor
+
 # Reset all configured apps to defaults
 ohmydebn-reset-config
 
@@ -440,7 +477,7 @@ When a user runs `ohmydebn-update`, it first installs the latest ohmydebn packag
 
 - "Change my theme to catppuccin" -> `ohmydebn-theme-set catppuccin` or OhMyDebn Menu → Appearance → Theme
 - "Add a keybinding for Super+E to open file manager" -> Super+E is already the stock "Gmail" keybinding, so pick a free key or retarget it: add a line to `~/.config/ohmydebn/keybindings.txt` (see Keybindings above) and run `ohmydebn-keybindings-apply`
-- "Configure my external monitor" -> Use Cinnamon Settings > Displays or `xrandr` command
+- "Configure my external monitor" -> Use Cinnamon Settings > Displays, or the `xrandr` command in an X11 session
 - "Make the window animations faster" -> Edit Cinnamon Settings > Effects or `gsettings set org.cinnamon window-effect-speed <value>`
 - "Set up custom terminal prompt" -> Edit `~/.config/starship.toml` or use Starship presets
 - "Build a theme from this wallpaper" -> `Ctrl + Shift + A` (Aether theme builder)
@@ -448,7 +485,7 @@ When a user runs `ohmydebn-update`, it first installs the latest ohmydebn packag
 - "Take a screenshot of an area" -> `Shift + Print` or `Ctrl + Shift + Print` (to clipboard)
 - "Show system information" -> `Ctrl + Shift + S` (fastfetch)
 - "Open OhMyDebn menu" -> `Super + Space`, or the grin icon on the panel next to the Cinnamon menu
-- "Launch AI assistant" -> `Super + A` (the default assistant, set in Setup > Defaults > Agent) or from Apps > AI
+- "Launch AI assistant" -> `Super + A` (the default assistant, set in Setup > Defaults > Agent), the robot on the panel after the grin (Open, Make a theme, Make an app, Fix my desktop, Choose another assistant), or Apps > AI
 - "Quick AI console" / "drop-down terminal" -> `Super` + the key left of `1` (press again to hide it)
 - "Update OpenCode to latest version" -> `ohmydebn-update` (updates OpenCode if it's installed)
 - "Open apps menu" -> `Super + R` (GTK app launcher)

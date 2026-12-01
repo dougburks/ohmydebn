@@ -8,6 +8,25 @@ if [ ! -f $PANEL_STATE ]; then
   touch $PANEL_STATE
 fi
 
+# The applets' settings are copied in before the applets go on the panel
+# below. Cinnamon reads an applet's settings file when it loads the applet,
+# and from Linux Mint 27 on it no longer watches the file afterwards: a copy
+# made once the applet was running went unnoticed, and Cinnamon's own first
+# save of the defaults, a moment later, overwrote it. So a fresh Mint 27
+# install kept the visual workspace switcher instead of numbered buttons.
+SPICE_STATE=~/.local/state/ohmydebn-spices
+if [ ! -f $SPICE_STATE ]; then
+  /usr/share/ohmydebn/bin/ohmydebn-headline "Configuring Cinnamon spices"
+  for SPICE in "workspace-switcher@cinnamon.org" "notifications@cinnamon.org" "calendar@cinnamon.org"; do
+    SPICE_DIR=~/.config/cinnamon/spices/$SPICE
+    mkdir -p $SPICE_DIR
+    /usr/share/ohmydebn/bin/ohmydebn-headline "Configuring Cinnamon spice $SPICE"
+    cp -av /usr/share/ohmydebn/config/cinnamon/spices/$SPICE/* $SPICE_DIR
+    echo
+  done
+  touch $SPICE_STATE
+fi
+
 # Every applet's instance ID (the number after the last colon) must be
 # unique across the whole list, not just per applet: Cinnamon tracks applets
 # and their settings files (config/cinnamon/spices/<uuid>/<id>.json) by that
@@ -33,19 +52,6 @@ if [ ! -f $ALTTAB_STATE ]; then
   gsettings set org.cinnamon alttab-switcher-style 'icons+preview'
   gsettings set org.cinnamon alttab-switcher-show-all-workspaces true
   touch $ALTTAB_STATE
-fi
-
-SPICE_STATE=~/.local/state/ohmydebn-spices
-if [ ! -f $SPICE_STATE ]; then
-  /usr/share/ohmydebn/bin/ohmydebn-headline "Configuring Cinnamon spices"
-  for SPICE in "workspace-switcher@cinnamon.org" "notifications@cinnamon.org" "calendar@cinnamon.org"; do
-    SPICE_DIR=~/.config/cinnamon/spices/$SPICE
-    mkdir -p $SPICE_DIR
-    /usr/share/ohmydebn/bin/ohmydebn-headline "Configuring Cinnamon spice $SPICE"
-    cp -av /usr/share/ohmydebn/config/cinnamon/spices/$SPICE/* $SPICE_DIR
-    echo
-  done
-  touch $SPICE_STATE
 fi
 
 GTILE_CONFIG_STATE=~/.local/state/ohmydebn-config/gTile-config-20250920
@@ -101,16 +107,14 @@ if [ ! -f $GTILE_BOOLEANS_STATE ]; then
   fi
 fi
 
-# The ohmydebn-gtile minimum-version warning and the "restart Cinnamon if
-# the installed version changed" check both live in
-# install/finalization/gtile-restart-flag.sh, not here - this script runs
+# The "restart Cinnamon if the installed ohmydebn-gtile version changed"
+# check lives in install/finalization/gtile-restart-flag.sh, not here - this script runs
 # as part of config/all.sh, which is sourced *before*
 # finalization/updates.sh actually runs `apt upgrade` (see ohmydebn.sh's
 # own packaging -> config -> cleanup -> finalization order). Checking the
-# installed version here would see the OLD, pre-upgrade version - both a
-# stale "out of date" warning that's already wrong by the time this run
-# finishes, and (confirmed live) restarting Cinnamon before ohmydebn-gtile
-# had even been upgraded that run.
+# installed version here would see the OLD, pre-upgrade version, and
+# (confirmed live) restart Cinnamon before ohmydebn-gtile had even been
+# upgraded that run.
 
 NEMO_CONFIG_STATE=~/.local/state/ohmydebn-config/nemo-config-20250924
 if [ ! -f $NEMO_CONFIG_STATE ]; then

@@ -84,8 +84,20 @@ ui_scale() {
   esac
 }
 
+# x11 or wayland: DISPLAY alone can't say, since XWayland sets it in a
+# Wayland session too. "tty" over SSH.
+session_type() {
+  if [ -n "${XDG_SESSION_TYPE:-}" ]; then
+    echo "$XDG_SESSION_TYPE"
+  elif [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    echo wayland
+  else
+    echo unknown
+  fi
+}
+
 echo "OhMyDebn doctor - $(date '+%Y-%m-%d %H:%M')"
-echo "user: $(id -un)  home: $HOME  desktop: ${XDG_CURRENT_DESKTOP:-none}  display: ${DISPLAY:-none}  scale: $(ui_scale)"
+echo "user: $(id -un)  home: $HOME  desktop: ${XDG_CURRENT_DESKTOP:-none}  session: $(session_type)  display: ${DISPLAY:-none}  scale: $(ui_scale)"
 
 # ---------------------------------------------------------------- distro
 section "Distro"
@@ -98,11 +110,12 @@ if [ -f "$OS_RELEASE" ]; then
   case "${ID:-}" in
   debian) [ "${VERSION_CODENAME:-}" = trixie ] && DISTRO_OK=true ;;
   devuan | lcos) [ "${VERSION_CODENAME:-}" = excalibur ] && DISTRO_OK=true ;;
-  linuxmint) { [ "${DEBIAN_CODENAME:-}" = trixie ] || [ "${UBUNTU_CODENAME:-}" = noble ]; } && DISTRO_OK=true ;;
+  linuxmint) { [ "${DEBIAN_CODENAME:-}" = trixie ] || [ "${UBUNTU_CODENAME:-}" = noble ] || [ "${UBUNTU_CODENAME:-}" = resolute ]; } && DISTRO_OK=true ;;
   kali) [ "${VERSION_CODENAME:-}" = kali-rolling ] && DISTRO_OK=true ;;
   parrot) [ "${VERSION_CODENAME:-}" = echo ] && DISTRO_OK=true ;;
   ubuntu) case "${VERSION_CODENAME:-}" in noble | resolute) DISTRO_OK=true ;; esac ;;
-  pop | zorin) [ "${UBUNTU_CODENAME:-}" = noble ] && DISTRO_OK=true ;;
+  pop) case "${UBUNTU_CODENAME:-}" in noble | resolute) DISTRO_OK=true ;; esac ;;
+  zorin) [ "${UBUNTU_CODENAME:-}" = noble ] && DISTRO_OK=true ;;
   esac
   if [ "$DISTRO_OK" = true ]; then ok "supported distro"; else fail "supported distro" "install.sh would warn: unsupported"; fi
   # install.sh adds Debian's sources on Debian-based distros only: mixing
@@ -308,6 +321,23 @@ for f in "$HOME/.config/alacritty/alacritty.toml" "$CONFIG/current/theme/alacrit
   python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$f" >/dev/null 2>&1 || BROKEN_TOML+=("${f/#"$HOME"/\~}")
 done
 if [ ${#BROKEN_TOML[@]} -eq 0 ]; then ok "terminal config files parse"; else fail "terminal config files parse" "broken: ${BROKEN_TOML[*]}"; fi
+# A config written for alacritty older than 0.14 (top-level import, a
+# [shell] table) still parses, but once alacritty is 0.14 or newer - after
+# Linux Mint 22 became Mint 27, say - every window warns about both keys.
+# install/config/alacritty.sh converts it on the next update, and tells
+# the old form apart the same way.
+ALACRITTY_TOML="$HOME/.config/alacritty/alacritty.toml"
+if [ -f "$ALACRITTY_TOML" ] && dpkg -s alacritty >/dev/null 2>&1; then
+  ALACRITTY_VERSION=$(dpkg-query -W -f='${Version}' alacritty 2>/dev/null || true)
+  if [ -n "$ALACRITTY_VERSION" ] && dpkg --compare-versions "$ALACRITTY_VERSION" ge 0.14.0; then
+    if { grep -qE '^import[[:space:]]*=' "$ALACRITTY_TOML" && ! grep -qE '^\[general\][[:space:]]*$' "$ALACRITTY_TOML"; } ||
+      grep -qE '^\[shell\][[:space:]]*$' "$ALACRITTY_TOML"; then
+      fail "alacritty config has no keys deprecated in 0.14" "run: ohmydebn-update"
+    else
+      ok "alacritty config has no keys deprecated in 0.14"
+    fi
+  fi
+fi
 BG_LINK="$CONFIG/current/background"
 if [ -L "$BG_LINK" ] && [ -f "$(readlink -f "$BG_LINK")" ]; then ok "current background symlink resolves to a file"; else fail "current background symlink resolves to a file" "$BG_LINK"; fi
 # ohmydebn-theme-set-fastfetch links fastfetch's config to the current
@@ -580,10 +610,16 @@ else
 fi
 # Super+A opens the default AI assistant, installing it first if it isn't
 # (each ohmydebn-<tool> does), so a missing one is a note, not a failure.
+# With none chosen and OpenCode (the fallback) not installed either, it
+# offers every assistant instead (ohmydebn-ai).
 if [ -x "$OHMYDEBN/bin/ohmydebn-ai-set-default" ]; then
   AI_DEFAULT=$("$OHMYDEBN/bin/ohmydebn-ai-set-default" --current 2>/dev/null || echo opencode)
+  AI_CHOSEN=""
+  [ -f "$HOME/.config/ohmydebn/current/default-ai" ] && AI_CHOSEN=$(<"$HOME/.config/ohmydebn/current/default-ai")
   if grep -qx "$AI_DEFAULT" <<<"$("$OHMYDEBN/bin/ohmydebn-ai-set-default" --list-installed 2>/dev/null | cut -f1)"; then
     ok "default AI assistant installed ($AI_DEFAULT)"
+  elif [ "$AI_CHOSEN" != "$AI_DEFAULT" ]; then
+    echo "  no AI assistant chosen yet - Super+A and the panel's AI button offer every one"
   else
     echo "  default AI assistant ($AI_DEFAULT) isn't installed - Super+A offers to install it"
   fi

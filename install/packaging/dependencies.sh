@@ -82,6 +82,12 @@ PACKAGES=(
   python3-pil
   python3-gi-cairo
 
+  # The clipboard, from scripts: ohmydebn-ai puts the AI button's Make a
+  # theme or Make an app request there for an assistant that can't take
+  # a starting message. xclip for X11, wl-clipboard (wl-copy) for Wayland.
+  xclip
+  wl-clipboard
+
   # Dev toolchain
   gcc
   pkg-config
@@ -96,7 +102,11 @@ PACKAGES=(
   imagemagick
   gcolor3
   ristretto
-  xournalpp
+  # Ristretto's thumbnail service. Only a Recommends of ristretto, which
+  # the batched install below leaves out: without it Ristretto pops up
+  # "The thumbnailer-service can not be reached" over every image it
+  # opens (Linux Mint 27).
+  tumbler
   galculator
 
   # CLI tools

@@ -122,6 +122,7 @@ case "$*" in
 "-s chrony") [ -n "${MOCK_CHRONY_INSTALLED:-}" ] && exit 0 ;;
 -s\ *) [[ " ${MOCK_EXTRA_PKGS:-} " == *" $2 "* ]] && exit 0 ;;
 "--print-architecture") echo amd64; exit 0 ;;
+--compare-versions\ *) exec /usr/bin/dpkg "$@" ;;
 "--audit") [ -n "${MOCK_DPKG_AUDIT:-}" ] && echo "$MOCK_DPKG_AUDIT"; exit 0 ;;
 esac
 exit 1
@@ -130,6 +131,7 @@ EOF2
 #!/bin/bash
 case "$*" in
 *ohmydebn-neovim) echo "0.12.5-1" ;;
+*" alacritty") echo "${MOCK_ALACRITTY_VERSION:-0.15.1-1}" ;;
 *) echo "4.8.0" ;;
 esac
 EOF2
@@ -260,6 +262,7 @@ assert_contains "healthy: blink.cmp's matcher is this machine's" "$OUTPUT" "ok -
 assert_contains "healthy: the lua parser is this machine's" "$OUTPUT" "ok - ~/.local/share/nvim/site/parser/lua.so is built for this machine"
 assert_contains "healthy: latest update completed" "$OUTPUT" "ok - the latest update completed"
 assert_contains "healthy: third-party repo pinned" "$OUTPUT" "ok - third-party apt repos pinned to their own packages (1)"
+assert_contains "healthy: alacritty config in 0.14+ form" "$OUTPUT" "ok - alacritty config has no keys deprecated in 0.14"
 assert_contains "healthy: dpkg clean" "$OUTPUT" "ok - no half-installed packages (dpkg --audit)"
 assert_contains "healthy: disk space" "$OUTPUT" "ok - at least 2 GB free on / (47 GB)"
 assert_contains "healthy: home disk space" "$OUTPUT" "ok - at least 2 GB free on home directory"
@@ -472,6 +475,17 @@ printf '\n[network]\npasta_options = ["-4"]\n' >"$H/.config/containers/container
 run_doctor "MOCK_EXTRA_PKGS=podman uidmap passt"
 assert_contains "old SO-CRATES IPv6 line: a note" "$OUTPUT" "IPv6 is off in all your Podman containers"
 assert_not_contains "old SO-CRATES IPv6 line: not a failure" "$OUTPUT" "FAIL - Podman"
+# A config written for alacritty 0.13 (Linux Mint 22), now that alacritty
+# is newer (Mint 27): it parses, but every window warns about its keys.
+printf 'import = ["~/.config/ohmydebn/current/theme/alacritty.toml"]\n\n[shell]\nprogram = "/usr/bin/zsh"\n' >"$H/.config/alacritty/alacritty.toml"
+run_doctor MOCK_ALACRITTY_VERSION=0.16.1-1
+assert_contains "pre-0.14 alacritty config on 0.16: still parses" "$OUTPUT" "ok - terminal config files parse"
+assert_contains "pre-0.14 alacritty config on 0.16: caught" "$OUTPUT" "FAIL - alacritty config has no keys deprecated in 0.14 (run: ohmydebn-update)"
+run_doctor MOCK_ALACRITTY_VERSION=0.13.2-1
+assert_not_contains "pre-0.14 alacritty config on 0.13: the right form there" "$OUTPUT" "keys deprecated in 0.14"
+printf '[general]\nimport = ["a.toml"]\n\n[shell]\nprogram = "/usr/bin/zsh"\n' >"$H/.config/alacritty/alacritty.toml"
+run_doctor MOCK_ALACRITTY_VERSION=0.16.1-1
+assert_contains "only [shell] left over: caught" "$OUTPUT" "FAIL - alacritty config has no keys deprecated in 0.14"
 mock_cleanup
 
 # --- defaults, config, shell and security problems: each caught and explained ---
@@ -485,6 +499,12 @@ assert_contains "defaults etc: broken TOML named" "$OUTPUT" "FAIL - terminal con
 assert_contains "defaults etc: Super+B does nothing" "$OUTPUT" "FAIL - Super+B opens a browser (the default (gone.desktop) isn't installed and there's no x-www-browser"
 assert_contains "defaults etc: uninstalled default AI is a note, not a failure" "$OUTPUT" "default AI assistant (opencode) isn't installed - Super+A offers to install it"
 assert_not_contains "defaults etc: no FAIL for the AI default" "$OUTPUT" "FAIL - default AI assistant"
+SAVED_OUTPUT=$OUTPUT SAVED_EXIT_CODE=$EXIT_CODE
+rm -f "$H/.config/ohmydebn/current/default-ai"
+run_doctor MOCK_AI_INSTALLED=codex
+assert_contains "defaults etc: none chosen, OpenCode not installed: every one is offered" "$OUTPUT" "no AI assistant chosen yet - Super+A and the panel's AI button offer every one"
+assert_not_contains "defaults etc: none chosen: not called OpenCode's install" "$OUTPUT" "default AI assistant (opencode) isn't installed"
+OUTPUT=$SAVED_OUTPUT EXIT_CODE=$SAVED_EXIT_CODE
 assert_contains "defaults etc: missing Oh My Zsh caught" "$OUTPUT" "FAIL - Oh My Zsh installed in /usr/share/oh-my-zsh"
 assert_contains "defaults etc: missing menu launcher caught" "$OUTPUT" "FAIL - ~/.local/share/applications/ohmydebn-menu.desktop present"
 assert_contains "defaults etc: missing module block named" "$OUTPUT" "FAIL - vulnerable kernel modules blocked (missing /etc/modprobe.d/disable-esp4-esp6-rxrpc.conf"
@@ -553,12 +573,27 @@ assert_contains "Zorin OS 18: a supported distro" "$OUTPUT" "ok - supported dist
 printf 'PRETTY_NAME="Zorin OS 17.3"\nID=zorin\nID_LIKE="ubuntu debian"\nVERSION_CODENAME=jammy\nUBUNTU_CODENAME=jammy\n' >"$ROOT/etc/os-release"
 run_doctor
 assert_contains "Zorin OS 17: not supported" "$OUTPUT" "FAIL - supported distro (install.sh would warn: unsupported)"
+printf 'PRETTY_NAME="Zorin OS"\nID=zorin\nID_LIKE="ubuntu debian"\nVERSION_CODENAME=resolute\nUBUNTU_CODENAME=resolute\n' >"$ROOT/etc/os-release"
+run_doctor
+assert_contains "Zorin OS on resolute: not supported" "$OUTPUT" "FAIL - supported distro (install.sh would warn: unsupported)"
+printf 'PRETTY_NAME="Pop!_OS 26.04 LTS"\nID=pop\nID_LIKE="ubuntu debian"\nVERSION_CODENAME=resolute\nUBUNTU_CODENAME=resolute\n' >"$ROOT/etc/os-release"
+run_doctor
+assert_contains "Pop!_OS 26.04 (Ubuntu 26.04 resolute): a supported distro" "$OUTPUT" "ok - supported distro"
+printf 'PRETTY_NAME="Pop!_OS 24.04 LTS"\nID=pop\nID_LIKE="ubuntu debian"\nVERSION_CODENAME=noble\nUBUNTU_CODENAME=noble\n' >"$ROOT/etc/os-release"
+run_doctor
+assert_contains "Pop!_OS 24.04: a supported distro" "$OUTPUT" "ok - supported distro"
 printf 'PRETTY_NAME="Parrot Security 7.4 (echo)"\nID=parrot\nID_LIKE=debian\nVERSION_CODENAME=echo\n' >"$ROOT/etc/os-release"
 run_doctor
 assert_contains "Parrot 7: a supported distro" "$OUTPUT" "ok - supported distro"
 printf 'PRETTY_NAME="Parrot Security 6.4"\nID=parrot\nID_LIKE=debian\nVERSION_CODENAME=lory\n' >"$ROOT/etc/os-release"
 run_doctor
 assert_contains "Parrot 6: not supported" "$OUTPUT" "FAIL - supported distro (install.sh would warn: unsupported)"
+printf 'PRETTY_NAME="Linux Mint 27"\nID=linuxmint\nID_LIKE="ubuntu debian"\nVERSION_CODENAME=adrien\nUBUNTU_CODENAME=resolute\n' >"$ROOT/etc/os-release"
+run_doctor
+assert_contains "Linux Mint 27 (Ubuntu 26.04 resolute): a supported distro" "$OUTPUT" "ok - supported distro"
+printf 'PRETTY_NAME="Linux Mint 21.3"\nID=linuxmint\nID_LIKE="ubuntu debian"\nVERSION_CODENAME=virginia\nUBUNTU_CODENAME=jammy\n' >"$ROOT/etc/os-release"
+run_doctor
+assert_contains "Linux Mint 21: not supported" "$OUTPUT" "FAIL - supported distro (install.sh would warn: unsupported)"
 mock_cleanup
 
 # --- Neovim, broken in each of the ways the doctor checks ---
@@ -723,6 +758,17 @@ run_doctor MOCK_SCALING_FACTOR=2
 assert_contains "scale: Cinnamon can't be asked, a fixed setting is shown" "$OUTPUT" "scale: 2"
 run_doctor
 assert_contains "scale: nothing to ask shows unknown" "$OUTPUT" "scale: unknown"
+
+# --- the header's session type: DISPLAY is set in a Wayland session too
+# (XWayland), so it couldn't tell the two apart ---
+run_doctor XDG_SESSION_TYPE=wayland
+assert_contains "session: Wayland shown" "$OUTPUT" "desktop: X-Cinnamon  session: wayland  display: :0"
+run_doctor XDG_SESSION_TYPE=x11
+assert_contains "session: X11 shown" "$OUTPUT" "session: x11  display: :0"
+run_doctor WAYLAND_DISPLAY=wayland-0
+assert_contains "session: no XDG_SESSION_TYPE, but a Wayland display" "$OUTPUT" "session: wayland"
+run_doctor
+assert_contains "session: nothing to tell by shows unknown" "$OUTPUT" "session: unknown"
 assert_eq "scale: the header line changes no result" "0" "$EXIT_CODE"
 mock_cleanup
 

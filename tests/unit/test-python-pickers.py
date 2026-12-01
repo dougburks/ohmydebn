@@ -15,6 +15,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 from importlib.machinery import SourceFileLoader
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -710,6 +711,10 @@ try:
     check_eq("compute_layout: a large monitor gets the design sizes unscaled",
              (big.card_w, big.card_h, big.ring_dims[0], big.bg_thumb_w, big.bg_thumb_h),
              (tc.CARD_W, tc.CARD_H, (tc.RING_SPECS[0][0], tc.RING_SPECS[0][1]), tc.BG_THUMB_W, tc.BG_THUMB_H))
+    full_hd = tc.compute_layout(_Geo(1920, 1080))
+    check("compute_layout: on a 1920x1080 monitor the panel leaves the desktop showing around it",
+          full_hd.card_h * tc.DESIGN_ROW_H / tc.CARD_H + tc.DESIGN_CAPTION_H + tc.STACK_SPACING + tc.CAROUSEL_V_MARGIN <= 1080 * tc.PANEL_SHARE + 1
+          and tc.PANEL_SHARE < 1)
     small = tc.compute_layout(_Geo(1024, 600))
     check("compute_layout: a small monitor shrinks every size, never below the 0.35 floor",
           small.card_w < big.card_w and small.card_w >= round(tc.CARD_W * 0.35) and len(small.ring_dims) == len(tc.RING_SPECS))
@@ -730,21 +735,27 @@ try:
     alpha_bg = os.path.join(user_dir, "alpha", "backgrounds", "only.png")
     expected = [(zeta_preview, w, h) for w, h in layout.ring_dims]
     for path in zeta_bgs:
-        expected += [(path, 1920, 1080), (path, layout.card_w, layout.card_h), (path, layout.bg_thumb_w, layout.bg_thumb_h)]
-    check_eq("warm_targets: zeta - ring sizes of its preview first, then each background at backdrop/card/thumb, in list order",
+        expected += [(path, layout.card_w, layout.card_h), (path, layout.bg_thumb_w, layout.bg_thumb_h)]
+    check_eq("warm_targets: zeta - ring sizes of its preview first, then each background at card/thumb, in list order",
              targets[:len(expected)], expected)
     check("warm_targets: alpha (one background) gets no background-thumbnail size",
-          (alpha_bg, 1920, 1080) in targets and (alpha_bg, layout.card_w, layout.card_h) in targets
+          (alpha_bg, layout.card_w, layout.card_h) in targets
           and (alpha_bg, layout.bg_thumb_w, layout.bg_thumb_h) not in targets)
+    # The carousel is a panel now, not full screen with the background
+    # behind it: nothing is decoded at the screen's size any more.
+    check("warm_targets: nothing at the screen's size (no full-screen background behind the panel)",
+          not any((w, h) == (1920, 1080) for _path, w, h in targets))
     check("warm_targets: middle (no images at all) contributes nothing", not any("middle" in t[0] for t in targets))
     check_eq("warm_targets: no duplicate targets", len(targets), len(set(targets)))
     # skip_cached: an existing cache file drops that target; the fixture
     # images are empty files, so the key comes from _cache_path directly.
     os.makedirs(tc.CAROUSEL_CACHE_DIR, exist_ok=True)
-    open(tc._cache_path(alpha_bg, 1920, 1080), "w").close()
-    targets_skipping = tc.warm_targets(["alpha"], geo, layout)
+    zeta_first = zeta_bgs[0]
+    open(tc._cache_path(zeta_first, layout.card_w, layout.card_h), "w").close()
+    targets_skipping = tc.warm_targets(["zeta"], geo, layout)
     check("warm_targets: an already-cached key is skipped, the rest kept",
-          (alpha_bg, 1920, 1080) not in targets_skipping and (alpha_bg, layout.card_w, layout.card_h) in targets_skipping)
+          (zeta_first, layout.card_w, layout.card_h) not in targets_skipping
+          and (zeta_first, layout.bg_thumb_w, layout.bg_thumb_h) in targets_skipping)
 
     check_eq("_hex_to_rgb: basic conversion", tc._hex_to_rgb("#e68e0d"), (230, 142, 13))
     check(
@@ -1692,21 +1703,6 @@ finally:
     tc.subprocess.run = original_subprocess_run
     shutil.rmtree(fixture4)
 
-print("=== launch_env (real function) ===")
-# The one piece of launch_and_close() that's pure logic rather than a
-# live GTK/window call - see the function's own docstring for why it's
-# split out. os.environ itself isn't mutated by launch_env(), just read.
-_env_no_exclude = tc.launch_env(None)
-check("launch_env(None): no exclude var injected", "OHMYDEBN_LAUNCH_TILED_EXCLUDE_WIN" not in _env_no_exclude)
-check("launch_env(None): still carries the real environment through", _env_no_exclude.get("PATH") == os.environ.get("PATH"))
-
-_env_excluded = tc.launch_env("94371842")
-check_eq("launch_env('94371842'): sets OHMYDEBN_LAUNCH_TILED_EXCLUDE_WIN",
-          _env_excluded.get("OHMYDEBN_LAUNCH_TILED_EXCLUDE_WIN"), "94371842")
-
-check("launch_env(''): empty string treated as no window id, same as None",
-      "OHMYDEBN_LAUNCH_TILED_EXCLUDE_WIN" not in tc.launch_env(""))
-
 print("=== remove_legacy_aether_desktop_files (real function) ===")
 # Same list of names as install/cleanup/local-share.sh's own cleanup loop
 # (kept in sync by hand - see LEGACY_AETHER_DESKTOP_FILES's own comment);
@@ -2056,6 +2052,242 @@ try:
 finally:
     mp.ICON_CACHE_DIR, mp.os.replace = _saved_cache_dir, _saved_replace
     shutil.rmtree(_icon_scratch)
+
+print("=== ohmydebn-menu-picker: XWayland in a Wayland session ===")
+# The picker places itself (position_window: centered, a quarter of the way
+# down, less 176px) - which a Wayland window can't do, so in Cinnamon's
+# Wayland session it opened dead center while X11 had it above center. It
+# opens through XWayland there. GDK_BACKEND must be set as Gdk is imported
+# (PyGObject's Gdk overrides open the display then), and put back after. A
+# stand-in gi records it, then stops the script at its first use of Gtk.
+import types  # noqa: E402
+
+
+class _Stop(Exception):
+    pass
+
+
+def picker_backend(environ, script="ohmydebn-menu-picker"):
+    seen = {}
+
+    class Repository(types.ModuleType):
+        def __getattr__(self, name):
+            if name == "Gdk":
+                seen["at_import"] = os.environ.get("GDK_BACKEND")
+
+            class Stopper:
+                def __getattr__(self, _attr):
+                    seen["after"] = os.environ.get("GDK_BACKEND")
+                    raise _Stop()
+            return Stopper()
+
+    fake_gi = types.ModuleType("gi")
+    fake_gi.require_version = lambda *a: None
+    fake_gi.repository = Repository("gi.repository")
+    saved_modules = {k: sys.modules.get(k) for k in ("gi", "gi.repository")}
+    saved_env = dict(os.environ)
+    sys.modules["gi"], sys.modules["gi.repository"] = fake_gi, fake_gi.repository
+    os.environ.clear()
+    os.environ.update(environ)
+    try:
+        SourceFileLoader("picker_backend_probe", os.path.join(BIN, script)).load_module()
+    except _Stop:
+        pass
+    finally:
+        os.environ.clear()
+        os.environ.update(saved_env)
+        for k, v in saved_modules.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+        sys.modules.pop("picker_backend_probe", None)
+    return seen
+
+
+seen = picker_backend({"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"})
+check_eq("Wayland: Gdk opens XWayland (GDK_BACKEND=x11 as it's imported)", seen.get("at_import"), "x11")
+check_eq("Wayland: GDK_BACKEND is gone again before anything runs", seen.get("after"), None)
+seen = picker_backend({"XDG_SESSION_TYPE": "wayland", "DISPLAY": ":0", "GDK_BACKEND": "wayland,x11"})
+check_eq("Wayland: a GDK_BACKEND of the user's own is put back", seen.get("after"), "wayland,x11")
+seen = picker_backend({"XDG_SESSION_TYPE": "x11", "DISPLAY": ":0"})
+check_eq("X11: Gdk's backend is left alone", seen.get("at_import"), None)
+check_eq("Wayland without XWayland: nothing to fall back to",
+         mp.use_xwayland({"WAYLAND_DISPLAY": "wayland-0"}), False)
+
+# The theme carousel is a panel centered on the pointer's monitor, which a
+# Wayland window can't find or place itself on: the same XWayland opening.
+seen = picker_backend({"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"}, "ohmydebn-theme-carousel")
+check_eq("carousel, Wayland: Gdk opens XWayland", seen.get("at_import"), "x11")
+check_eq("carousel, Wayland: GDK_BACKEND is gone again before anything runs", seen.get("after"), None)
+seen = picker_backend({"XDG_SESSION_TYPE": "x11", "DISPLAY": ":0"}, "ohmydebn-theme-carousel")
+check_eq("carousel, X11: Gdk's backend is left alone", seen.get("at_import"), None)
+check_eq("carousel, Wayland without XWayland: nothing to fall back to",
+         tc.use_xwayland({"WAYLAND_DISPLAY": "wayland-0"}), False)
+
+
+# place_on_monitor: centered on the monitor it was sized for, from the
+# panel's natural size, before the first map.
+class _Size:
+    def __init__(self, w, h):
+        self.width, self.height = w, h
+
+
+class _MonitorGeo(_Size):
+    def __init__(self, x, y, w, h):
+        super().__init__(w, h)
+        self.x, self.y = x, y
+
+
+class _FakePanel:
+    def __init__(self, geo, natural):
+        self._geo = geo
+        self._natural = natural
+        self.shown = False
+
+    def get_child(self):
+        panel = self
+
+        class Child:
+            def show_all(self):
+                panel.shown = True
+        return Child()
+
+    def get_preferred_size(self):
+        return _Size(1, 1), self._natural
+
+
+_moves = []
+_saved_move = tc.Gtk.Window.move
+tc.Gtk.Window.move = lambda win, x, y: _moves.append((x, y))
+try:
+    fake_panel = _FakePanel(_MonitorGeo(1920, 0, 2560, 1440), _Size(2000, 1200))
+    tc.Carousel.place_on_monitor(fake_panel)
+    check("place_on_monitor: its widgets are shown first, so it has a size", fake_panel.shown)
+    check_eq("place_on_monitor: centered on the pointer's monitor (a second one, to the right)", _moves, [(2200, 120)])
+    _moves.clear()
+    tc.Carousel.place_on_monitor(_FakePanel(_MonitorGeo(0, 0, 1024, 600), _Size(1100, 700)))
+    check_eq("place_on_monitor: bigger than a small monitor, it starts at its corner", _moves, [(0, 0)])
+finally:
+    tc.Gtk.Window.move = _saved_move
+
+
+
+# see_through: the panel shows the desktop behind it when the screen can
+# blend it (an alpha visual and a compositor), and stays a dark panel when
+# it can't.
+class _FakeScreen:
+    def __init__(self, visual, composited):
+        self._visual, self._composited = visual, composited
+
+    def get_rgba_visual(self):
+        return self._visual
+
+    def is_composited(self):
+        return self._composited
+
+
+class _FakeWindow:
+    def __init__(self, screen):
+        self._screen = screen
+        self.visual = None
+
+    def get_screen(self):
+        return self._screen
+
+    def set_visual(self, visual):
+        self.visual = visual
+
+
+_win = _FakeWindow(_FakeScreen("rgba", True))
+check_eq("see_through: with a compositor, see-through", tc.see_through(_win), True)
+check_eq("see_through: ...given the alpha visual", _win.visual, "rgba")
+_win = _FakeWindow(_FakeScreen("rgba", False))
+check_eq("see_through: no compositor, a dark panel", tc.see_through(_win), False)
+check_eq("see_through: ...its visual left alone", _win.visual, None)
+check_eq("see_through: no alpha visual, a dark panel", tc.see_through(_FakeWindow(_FakeScreen(None, True))), False)
+check("carousel: the see-through panel has no background or border of its own",
+      "#carousel-panel.see-through {\n    background-color: transparent;\n    border-width: 0;" in tc.CSS)
+
+
+
+# Applying: the carousel stays above the windows, and the new theme's
+# intro plays behind them, so it hides once the intro is showing (its ready
+# file newer than the switch) and quits when ohmydebn-theme-set is done.
+class _FakeProcess:
+    def __init__(self):
+        self.done = False
+
+    def poll(self):
+        return 0 if self.done else None
+
+
+class _FakeApplying:
+    def __init__(self, started):
+        self._apply_started = started
+        self._apply_process = _FakeProcess()
+        self.visible = True
+
+    def get_visible(self):
+        return self.visible
+
+    def hide(self):
+        self.visible = False
+
+
+_runtime = tempfile.mkdtemp()
+_saved_ready = tc.INTRO_READY_FILE
+tc.INTRO_READY_FILE = os.path.join(_runtime, "ohmydebn-theme-intro.ready")
+_quits = []
+_saved_quit = tc.Gtk.main_quit
+tc.Gtk.main_quit = lambda: _quits.append(True)
+try:
+    applying = _FakeApplying(time.time())
+    check_eq("applying: keeps watching while the switch runs", tc.Carousel._watch_apply(applying), tc.GLib.SOURCE_CONTINUE)
+    check("applying: no intro showing yet, the carousel stays", applying.visible and not _quits)
+    # An intro from an earlier switch: its ready file is older.
+    open(tc.INTRO_READY_FILE, "w").close()
+    os.utime(tc.INTRO_READY_FILE, (applying._apply_started - 60, applying._apply_started - 60))
+    tc.Carousel._watch_apply(applying)
+    check("applying: an earlier switch's intro doesn't count", applying.visible)
+    os.utime(tc.INTRO_READY_FILE, None)
+    tc.Carousel._watch_apply(applying)
+    check("applying: this switch's intro showing, the carousel hides", not applying.visible)
+    check("applying: ...but doesn't quit while the switch runs", not _quits)
+    applying._apply_process.done = True
+    check_eq("applying: the switch done, it stops watching", tc.Carousel._watch_apply(applying), tc.GLib.SOURCE_REMOVE)
+    check_eq("applying: ...and quits", _quits, [True])
+    _quits.clear()
+    no_intro = _FakeApplying(time.time() + 60)
+    no_intro._apply_process.done = True
+    tc.Carousel._watch_apply(no_intro)
+    check("applying, no intro: shown until the switch is done, then quits", no_intro.visible and _quits == [True])
+finally:
+    tc.Gtk.main_quit = _saved_quit
+    tc.INTRO_READY_FILE = _saved_ready
+    shutil.rmtree(_runtime, ignore_errors=True)
+check_eq("the carousel looks for the ready file the intro player touches",
+         os.path.basename(tc.INTRO_READY_FILE), "ohmydebn-theme-intro.ready")
+
+_carousel_code = "\n".join(
+    line for line in open(os.path.join(BIN, "ohmydebn-theme-carousel"), encoding="utf-8").read().splitlines()
+    if not line.lstrip().startswith("#")
+)
+check("carousel: no longer full screen", "fullscreen" not in _carousel_code)
+check("carousel: no full-screen background image behind the panel", "bg_image" not in _carousel_code)
+# gTile's tiling leaves a window alone only when it says it's out of the
+# window list before it appears; the panel, not full screen any more, was
+# tiled like an app window.
+import inspect  # noqa: E402
+_carousel_init = inspect.getsource(tc.Carousel.__init__)
+check("carousel: out of the window list, so tiling leaves it alone",
+      "self.set_skip_taskbar_hint(True)" in _carousel_init)
+check("carousel: and out of the workspace pager",
+      "self.set_skip_pager_hint(True)" in _carousel_init)
+check("carousel: a normal window, so it still gets the keyboard",
+      "self.set_type_hint(Gdk.WindowTypeHint.NORMAL)" in _carousel_init)
+check("carousel: all said before it appears (main shows it, after)",
+      "self.show" not in _carousel_init)
 
 print()
 print(f"{TESTS_RUN - TESTS_FAILED}/{TESTS_RUN} passed")

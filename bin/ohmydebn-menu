@@ -893,7 +893,7 @@ ai_button_menu() {
     open="Choose an AI assistant"
   fi
   items="󱚤  $open\n󰏘  Make a theme\n󰣆  Make an app\n󰓣  Fix my desktop"
-  [[ -n "$name" ]] && items+="\n  Choose another assistant"
+  [[ -n "$name" ]] && items+="\n󰓡  Choose another assistant"
   menu "AI" "$items"
   if [[ "$MENU_RESULT" == *"$open" ]]; then
     /usr/share/ohmydebn/bin/ohmydebn-ai

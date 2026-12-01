@@ -19,6 +19,7 @@ AI_ICON=$(printf '\U000f16a4')
 THEME_ICON=$(printf '\U000f03d8')
 APP_ICON=$(printf '\U000f08c6')
 FIX_ICON=$(printf '\U000f04e3')
+SWAP_ICON=$(printf '\U000f04e1')
 
 # setup_button <what ohmydebn-ai --which prints>: ai_button_menu and its
 # prompts, pulled out of ohmydebn-menu with their paths pointed at mocks.
@@ -51,8 +52,8 @@ press() {
 
 setup_button claude-code
 press ""
-assert_contains "rows: open the current assistant by name, the starters, then the others" "$CALLS" \
-  "menu AI | $AI_ICON  Open Claude Code\\n$THEME_ICON  Make a theme\\n$APP_ICON  Make an app\\n$FIX_ICON  Fix my desktop\\n  Choose another assistant"
+assert_contains "rows: open the current assistant by name, the starters, then the others, each with its icon" "$CALLS" \
+  "menu AI | $AI_ICON  Open Claude Code\\n$THEME_ICON  Make a theme\\n$APP_ICON  Make an app\\n$FIX_ICON  Fix my desktop\\n$SWAP_ICON  Choose another assistant"
 assert_not_contains "Escape: nothing opened" "$CALLS" "ai "
 mock_cleanup
 
@@ -84,7 +85,7 @@ assert_contains "Fix my desktop: it follows the skill's guide, and asks before c
 mock_cleanup
 
 setup_button claude-code
-press "  Choose another assistant"
+press "$SWAP_ICON  Choose another assistant"
 assert_contains "Choose another: Apps > AI" "$CALLS" "apps > ai"
 mock_cleanup
 

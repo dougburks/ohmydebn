@@ -18,7 +18,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 echo "=== bin/ohmydebn-console-run ==="
 
-TERMINAL_AIS=(opencode claude-code codex grok crush omp pi)
+TERMINAL_AIS=(opencode claude-code codex grok crush omp pi herdr)
 DESKTOP_AIS=(opencode-desktop claude-desktop chatgpt t3code herdr-app vscode)
 
 setup() {

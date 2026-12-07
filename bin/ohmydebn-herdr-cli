@@ -1,0 +1,15 @@
+#!/bin/bash
+
+set -euo pipefail
+
+# Companion to ohmydebn-herdr: that script opens herdr in a new floating
+# terminal window, for the menu and its hotkey. This one runs herdr
+# directly in the caller's existing terminal - the shape the `herdr` shell
+# alias, the `a` alias and the drop-down console need - installing it
+# first if it isn't there yet.
+
+if ! dpkg -s "herdr" >/dev/null 2>&1; then
+  /usr/share/ohmydebn/bin/ohmydebn-herdr-install
+fi
+
+exec /usr/bin/herdr "$@"

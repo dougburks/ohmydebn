@@ -18,7 +18,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 echo "=== bin/ohmydebn-ai / bin/ohmydebn-ai-set-default ==="
 
 setup_mocks() {
-  for cmd in ohmydebn-opencode ohmydebn-opencode-desktop ohmydebn-claude-code ohmydebn-claude-desktop ohmydebn-chatgpt ohmydebn-codex ohmydebn-grok ohmydebn-crush ohmydebn-omp ohmydebn-pi ohmydebn-t3code ohmydebn-herdr-app ohmydebn-code; do
+  for cmd in ohmydebn-opencode ohmydebn-opencode-desktop ohmydebn-claude-code ohmydebn-claude-desktop ohmydebn-chatgpt ohmydebn-codex ohmydebn-grok ohmydebn-crush ohmydebn-omp ohmydebn-pi ohmydebn-t3code ohmydebn-herdr ohmydebn-herdr-app ohmydebn-code; do
     mock_bin "$cmd" <<EOF
 #!/bin/bash
 echo "$cmd \$*" >>"\$MOCK_CALLS"
@@ -133,6 +133,7 @@ declare -A EXPECTED=(
   [omp]="ohmydebn-omp"
   [pi]="ohmydebn-pi"
   [t3code]="ohmydebn-t3code"
+  [herdr]="ohmydebn-herdr"
   [herdr-app]="ohmydebn-herdr-app"
   [vscode]="ohmydebn-code"
 )
@@ -173,7 +174,7 @@ set_default() {
   HOME="$SCRATCH_HOME" bash "$SET_DEFAULT_SCRIPT" "$1" >/dev/null 2>&1
 }
 
-for name in opencode opencode-desktop claude-code claude-desktop chatgpt codex grok crush omp pi t3code herdr-app vscode; do
+for name in opencode opencode-desktop claude-code claude-desktop chatgpt codex grok crush omp pi t3code herdr herdr-app vscode; do
   if ! set_default "$name"; then
     assert_eq "accepts valid name '$name'" "accepted" "rejected"
   else

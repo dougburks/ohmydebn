@@ -734,6 +734,7 @@ declare -A AI_INSTALLER_TO_NAME=(
   [ohmydebn-omp-install]=omp
   [ohmydebn-pi-install]=pi
   [ohmydebn-t3code-install]=t3code
+  [ohmydebn-herdr-install]=herdr
   [ohmydebn-herdr-app-install]=herdr-app
   [ohmydebn-code-install]=vscode
 )

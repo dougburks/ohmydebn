@@ -11,7 +11,7 @@
 # --list-installed and marks --current. Picking a tool from Apps > AI only
 # opens it - it no longer changes the default.
 #
-# Usage: ohmydebn-ai-set-default [--ask] <opencode|opencode-desktop|claude-code|claude-desktop|chatgpt|codex|grok|crush|omp|pi|t3code|herdr-app|vscode>
+# Usage: ohmydebn-ai-set-default [--ask] <opencode|opencode-desktop|claude-code|claude-desktop|chatgpt|codex|grok|crush|omp|pi|t3code|herdr|herdr-app|vscode>
 #        ohmydebn-ai-set-default --current
 #        ohmydebn-ai-set-default --list-installed
 #   --ask             ask first, defaulting to no - this runs right after an
@@ -30,7 +30,7 @@
 set -euo pipefail
 
 DEFAULT_AI_FILE="$HOME/.config/ohmydebn/current/default-ai"
-ALL_NAMES=(opencode opencode-desktop claude-code claude-desktop chatgpt codex grok crush omp pi t3code herdr-app vscode)
+ALL_NAMES=(opencode opencode-desktop claude-code claude-desktop chatgpt codex grok crush omp pi t3code herdr herdr-app vscode)
 
 display_name() {
   case "$1" in
@@ -45,6 +45,7 @@ display_name() {
   omp) echo "Oh My Pi" ;;
   pi) echo "Pi" ;;
   t3code) echo "T3 Code" ;;
+  herdr) echo "herdr" ;;
   herdr-app) echo "Herdr" ;;
   vscode) echo "VS Code" ;;
   esac
@@ -63,6 +64,7 @@ package_of() {
   omp) echo "ohmydebn-oh-my-pi" ;;
   pi) echo "ohmydebn-pi-coding-agent" ;;
   t3code) echo "ohmydebn-t3code" ;;
+  herdr) echo "herdr" ;;
   herdr-app) echo "herdr-app" ;;
   vscode) echo "code" ;;
   esac
@@ -72,13 +74,13 @@ current_default() {
   local stored=""
   [[ -f "$DEFAULT_AI_FILE" ]] && stored=$(<"$DEFAULT_AI_FILE")
   case "$stored" in
-  opencode | opencode-desktop | claude-code | claude-desktop | chatgpt | codex | grok | crush | omp | pi | t3code | herdr-app | vscode) echo "$stored" ;;
+  opencode | opencode-desktop | claude-code | claude-desktop | chatgpt | codex | grok | crush | omp | pi | t3code | herdr | herdr-app | vscode) echo "$stored" ;;
   *) echo "opencode" ;;
   esac
 }
 
 usage() {
-  echo "Usage: ohmydebn-ai-set-default [--ask] <opencode|opencode-desktop|claude-code|claude-desktop|chatgpt|codex|grok|crush|omp|pi|t3code|herdr-app|vscode>" >&2
+  echo "Usage: ohmydebn-ai-set-default [--ask] <opencode|opencode-desktop|claude-code|claude-desktop|chatgpt|codex|grok|crush|omp|pi|t3code|herdr|herdr-app|vscode>" >&2
   echo "       ohmydebn-ai-set-default --current | --list-installed | --display-name <name>" >&2
   exit 1
 }
@@ -111,7 +113,7 @@ case "${1:-}" in
 esac
 
 case "${1:-}" in
-opencode | opencode-desktop | claude-code | claude-desktop | chatgpt | codex | grok | crush | omp | pi | t3code | herdr-app | vscode) ;;
+opencode | opencode-desktop | claude-code | claude-desktop | chatgpt | codex | grok | crush | omp | pi | t3code | herdr | herdr-app | vscode) ;;
 *) usage ;;
 esac
 NAME="$1"

@@ -887,6 +887,8 @@ class _MoveHarness:
         self.index = index
         self.backgrounds = backgrounds or []
         self.bg_index = bg_index
+        # Browsing, as a carousel is until a theme is being applied.
+        self._closing = False
         self.load_backgrounds_calls = 0
         self.render_calls = 0
 
@@ -1220,6 +1222,8 @@ class _FakeCarousel(tc.Carousel):
     def __init__(self):  # pylint: disable=super-init-not-called
         self.slugs = ["alpha", "beta"]
         self.index = 1
+        # Browsing, as a carousel is until a theme is being applied.
+        self._closing = False
         self.finish_calls = []
         self.move_calls = []
         self.move_background_calls = []

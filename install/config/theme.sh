@@ -13,10 +13,12 @@ if [ ! -f ~/.local/state/ohmydebn ]; then
   /usr/share/ohmydebn/bin/ohmydebn-theme-set --background 3 Ohmydebn
 fi
 
-# Symlink ~/.config/omarchy to ~/.config/ohmydebn for Aether theme builder
+# Symlink ~/.config/omarchy to ~/.config/ohmydebn for Aether theme builder.
+# -fn: a link that's there but leads nowhere passes the -e test, and a
+# plain ln -s on it failed, stopping the install on every update.
 if [ ! -e ~/.config/omarchy ]; then
   mkdir -p ~/.config
-  ln -s ~/.config/ohmydebn ~/.config/omarchy
+  ln -sfn ~/.config/ohmydebn ~/.config/omarchy
 fi
 
 # Symlink ~/.local/share/omarchy/themes to /usr/share/ohmydebn-themes for Aether theme builder

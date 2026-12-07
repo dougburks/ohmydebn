@@ -636,11 +636,11 @@ case "$DEFAULT_AI" in
 opencode | opencode-desktop | claude-code | claude-desktop | chatgpt | codex | grok | crush | omp | pi | t3code | herdr | herdr-app | vscode | "unset - opencode") ok "default AI is valid ($DEFAULT_AI)" ;;
 *) fail "default AI is valid" "$DEFAULT_AI" ;;
 esac
-for w in ohmydebn-ai ohmydebn-ai-cli ohmydebn-opencode-cli ohmydebn-claude-code-cli ohmydebn-codex-cli ohmydebn-grok-cli ohmydebn-crush-cli ohmydebn-omp-cli ohmydebn-pi-cli; do
+for w in ohmydebn-ai ohmydebn-ai-cli ohmydebn-opencode-cli ohmydebn-claude-code-cli ohmydebn-codex-cli ohmydebn-grok-cli ohmydebn-crush-cli ohmydebn-omp-cli ohmydebn-pi-cli ohmydebn-herdr-cli; do
   check "wrapper $w executable" test -x "$OHMYDEBN/bin/$w"
 done
 if [ -f "$HOME/.zshrc" ]; then
-  for a in c pi omp codex grok crush claude a; do
+  for a in c pi omp codex grok crush claude herdr a; do
     if grep -qE "^alias $a=" "$HOME/.zshrc"; then ok "zsh alias '$a' present"; else fail "zsh alias '$a' present"; fi
   done
 else

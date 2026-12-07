@@ -61,4 +61,25 @@ assert_contains "systemd: timer restarted" "$CALLS" "systemctl --user restart oh
 rm -rf "$SCRATCH_HOME"
 mock_cleanup
 
+# Scenario 3: systemd, but no user manager to reach (install run through
+# sudo -u): the units are written, and the install carries on
+mock_init
+mock_bin systemctl <<'EOF2'
+#!/bin/bash
+mock_log "systemctl $*"
+echo "Failed to connect to bus: No medium found" >&2
+exit 1
+EOF2
+SCRATCH_HOME=$(mktemp -d)
+mkdir -p "$MOCK_DIR/systemd-dir"
+OUTPUT=$(HOME="$SCRATCH_HOME" OHMYDEBN_TEST_SYSTEMD_DIR="$MOCK_DIR/systemd-dir" \
+  PATH="$(mock_path)" bash "$SCRIPT" 2>&1)
+EXIT_CODE=$?
+assert_eq "no user manager: exits 0 so finalization continues" "0" "$EXIT_CODE"
+assert_contains "no user manager: says the timer starts later" "$OUTPUT" "isn't running yet"
+assert_eq "no user manager: timer unit still written" "yes" \
+  "$([[ -f "$SCRATCH_HOME/.config/systemd/user/ohmydebn-update-check.timer" ]] && echo yes)"
+rm -rf "$SCRATCH_HOME"
+mock_cleanup
+
 test_summary

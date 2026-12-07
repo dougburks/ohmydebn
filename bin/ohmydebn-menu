@@ -303,7 +303,7 @@ get_apps_picker_result() {
 # get_picker_result waits via `wait` on a backgrounded read rather than a
 # bare blocking read, see its own comment - $(...) here would have handed
 # right back the exact orphaned-picker problem that comment describes,
-# just one layer further out. Every one of this file's 32 call sites
+# just one layer further out. Every one of this file's call sites
 # changed together with this function for that reason.
 #
 # menu() is the one place that resolves a search into a descendant several
@@ -337,7 +337,7 @@ get_apps_picker_result() {
 # result (no " > ") is an ordinary same-level pick, set unchanged exactly
 # like before this feature existed.
 menu() {
-  # prompt ($1) is accepted but unused - kept so all 32 existing
+  # prompt ($1) is accepted but unused - kept so the existing
   # `menu "Title" "items"` call sites don't need editing further, even
   # though ohmydebn-menu-picker doesn't currently show a title anywhere
   # (no titlebar; the window is undecorated).

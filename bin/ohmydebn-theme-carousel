@@ -1794,7 +1794,9 @@ class Carousel(Gtk.Window):
         return False
 
     def move(self, delta):
-        if not self.slugs:
+        # The side-ring thumbnails click through to here, and stay clickable
+        # while a theme is being applied (see on_key_press).
+        if not self.slugs or self._closing:
             return
         self.index = (self.index + delta) % len(self.slugs)
         self._load_backgrounds()
@@ -1802,7 +1804,7 @@ class Carousel(Gtk.Window):
 
     def move_background(self, delta):
         n = len(self.backgrounds)
-        if n <= 1:
+        if n <= 1 or self._closing:
             return
         self.bg_index = (self.bg_index + delta) % n
         self.render()
@@ -2204,6 +2206,12 @@ class Carousel(Gtk.Window):
 
     def on_key_press(self, widget, event):
         keyval = event.keyval
+        # Once a theme is being applied (or the carousel is closing), no key
+        # may do anything: Left/Right would relabel it as another theme
+        # mid-apply, and R twice would remove the user theme that
+        # ohmydebn-theme-set is copying from.
+        if self._closing:
+            return True
         if self._search_open:
             # While the search box is up, NOTHING here may fire. GTK3
             # delivers key-press-event to the toplevel window's connected

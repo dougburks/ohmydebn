@@ -252,6 +252,10 @@ class Item:
         self.page = page
         self.x, self.y, self.w, self.h = x, y, w, h
         self.path = path
+        # A signature placed in the window keeps the image it was placed
+        # with, so deleting or replacing that saved signature later leaves
+        # it as it is, as the prompts for both say.
+        self.surface = None
         self.name = name
         self.text = text
         self.size = size
@@ -265,6 +269,7 @@ class Item:
     def copy(self):
         dup = Item(self.kind, self.page, self.x, self.y, self.w, self.h, self.path, self.name, self.text,
                    self.size, self.color)
+        dup.surface = self.surface
         return dup
 
     def state(self):
@@ -399,8 +404,14 @@ def image_surface(path):
     """A cairo surface for a signature or image, cached by path and mtime
     so the GUI doesn't decode the PNG on every redraw. Anything that isn't
     a PNG goes through Pillow first."""
-    mtime = os.stat(path).st_mtime_ns
     cached = _SURFACES.get(path)
+    try:
+        mtime = os.stat(path).st_mtime_ns
+    except FileNotFoundError:
+        # Deleted since it was drawn: what was drawn from it still can be.
+        if cached:
+            return cached[1]
+        raise
     if cached and cached[0] == mtime:
         return cached[1]
     try:
@@ -420,7 +431,7 @@ def image_surface(path):
 
 def draw_item(ctx, item):
     if item.kind == "signature":
-        surface = image_surface(item.path)
+        surface = item.surface or image_surface(item.path)
         sw, sh = surface.get_width(), surface.get_height()
         if sw == 0 or sh == 0 or item.w <= 0 or item.h <= 0:
             return
@@ -1589,8 +1600,9 @@ def run_gui(path):
             w = self.sig_widths.get(name, DEFAULT_SIGNATURE_WIDTH)
             h = w * surface.get_height() / max(1, surface.get_width())
             set_last_used_signature(name)
-            self.add_item(Item("signature", index, px - w / 2, py - h / 2, w, h, path=signature_path(name),
-                               name=name))
+            item = Item("signature", index, px - w / 2, py - h / 2, w, h, path=signature_path(name), name=name)
+            item.surface = surface
+            self.add_item(item)
 
         def place_text(self, text=None):
             if not self.doc:
@@ -1846,8 +1858,7 @@ def run_gui(path):
             if ask(self, f"Delete the signature '{name}'?",
                    "Anything you've already placed with it stays where it is.", "Delete", destructive=True):
                 try:
-                    # Placed copies keep drawing from the cached surface.
-                    image_surface(signature_path(name))
+                    # Placed copies keep the image they were placed with.
                     os.unlink(signature_path(name))
                 except OSError as e:
                     tell(self, "Can't delete the signature", str(e))

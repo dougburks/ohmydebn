@@ -79,18 +79,28 @@ else
   echo "Timer file already up-to-date: $TIMER_PATH"
 fi
 
+# The rest needs this user's systemd manager, which an install run without
+# a login session of its own (`sudo -u`, `su` without a login) can't reach.
+# Skip it with a note then, rather than failing: like a missing systemd,
+# that would abort the rest of the install. The unit files are written, and
+# the next update (or this script, run from a desktop terminal) starts it.
+no_user_manager() {
+  echo "Note: couldn't reach your systemd user manager, so the update notification timer isn't running yet. It starts after your next OhMyDebn update."
+  exit 0
+}
+
 # Reload systemd user daemon to pick up new/changed units
-systemctl --user daemon-reload >/dev/null 2>&1
+systemctl --user daemon-reload >/dev/null 2>&1 || no_user_manager
 
 # Enable and start the timer (if not already enabled)
 if ! systemctl --user is-enabled "$TIMER_NAME" >/dev/null 2>&1; then
-  systemctl --user enable "$TIMER_NAME"
+  systemctl --user enable "$TIMER_NAME" || no_user_manager
   echo "Enabled timer: $TIMER_NAME"
 else
   echo "Timer already enabled: $TIMER_NAME"
 fi
 
 # Start (or restart) the timer to apply changes immediately
-systemctl --user restart "$TIMER_NAME"
+systemctl --user restart "$TIMER_NAME" || no_user_manager
 echo "Started timer: $TIMER_NAME (interval: ${INTERVAL_SEC}s)"
 

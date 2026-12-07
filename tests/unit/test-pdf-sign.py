@@ -521,6 +521,44 @@ check("history keeps at most LIMIT steps", len(history.done) == pdf_sign.History
 keys = dict(pdf_sign.HOTKEYS)
 check("the ? hotkey list has undo and redo", keys.get("Ctrl+Z") == "Undo" and keys.get("Ctrl+Shift+Z / Ctrl+Y") == "Redo")
 
+print("placed signatures outlast their saved file")
+
+
+def solid_png(path, rgb, size=(40, 20)):
+    Image.new("RGBA", size, rgb + (255,)).save(path)
+
+
+def drawn_color(item):
+    """The color draw_item paints at the middle of the item."""
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 200, 100)
+    ctx = cairo.Context(surf)
+    pdf_sign.draw_item(ctx, item)
+    surf.flush()
+    with Image.frombuffer("RGBA", (200, 100), bytes(surf.get_data()), "raw", "BGRA", 0, 1) as img:
+        return img.getpixel((int(item.x + item.w / 2), int(item.y + item.h / 2)))[:3]
+
+
+sig_png = os.path.join(TMP, "kept.png")
+solid_png(sig_png, (255, 0, 0))
+placed = Item("signature", 0, 10, 10, 40, 20, path=sig_png, name="Kept")
+placed.surface = pdf_sign.image_surface(sig_png)
+copied = placed.copy()
+undo_history = pdf_sign.History(clock=clock)
+undo_history.record([placed])
+os.unlink(sig_png)
+check("deleted: a placed signature still draws its image", drawn_color(placed) == (255, 0, 0), str(drawn_color(placed)))
+check("deleted: a copy of it does too", drawn_color(copied) == (255, 0, 0), str(drawn_color(copied)))
+restored = undo_history.undo([])[0]
+check("deleted: undo brings it back with its image", drawn_color(restored) == (255, 0, 0), str(drawn_color(restored)))
+check("deleted: image_surface still answers from its cache",
+      pdf_sign.image_surface(sig_png).get_width() == 40)
+time.sleep(0.01)
+solid_png(sig_png, (0, 0, 255), size=(80, 20))
+check("replaced: a placed signature keeps its old image", drawn_color(placed) == (255, 0, 0), str(drawn_color(placed)))
+fresh = Item("signature", 0, 10, 10, 80, 20, path=sig_png, name="Kept")
+fresh.surface = pdf_sign.image_surface(sig_png)
+check("replaced: one placed after it gets the new image", drawn_color(fresh) == (0, 0, 255), str(drawn_color(fresh)))
+
 shutil.rmtree(TMP)
 print(f"{TESTS_RUN - TESTS_FAILED}/{TESTS_RUN} passed")
 sys.exit(1 if TESTS_FAILED else 0)

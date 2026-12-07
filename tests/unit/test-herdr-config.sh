@@ -27,6 +27,11 @@ EOF2
 exit 1
 EOF2
   fi
+  mock_bin herdr <<'EOF2'
+#!/bin/bash
+mock_log "herdr $*"
+EOF2
+  sed "s#/usr/bin/herdr#$MOCK_BIN/herdr#g" "$REPO_ROOT/bin/ohmydebn-herdr-config" >"$MOCK_DIR/herdr-config"
   SCRATCH_HOME=$(mktemp -d)
   CONFIG="$SCRATCH_HOME/.config/herdr/config.toml"
   STATE="$SCRATCH_HOME/.local/state/ohmydebn-config/herdr-version-check-off"
@@ -38,7 +43,7 @@ teardown() {
 }
 
 run_config() {
-  HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash "$REPO_ROOT/bin/ohmydebn-herdr-config"
+  HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash "$MOCK_DIR/herdr-config"
 }
 
 # version_check <file>: herdr's [update] version_check as TOML reads it.
@@ -58,6 +63,7 @@ setup yes
 run_config
 assert_eq "no config: version_check is off" "False" "$(version_check "$CONFIG")"
 assert_eq "no config: marker set" "yes" "$([ -f "$STATE" ] && echo yes || echo no)"
+assert_eq "no config: no server reload (nothing was broken)" "" "$(cat "$MOCK_CALLS")"
 teardown
 
 # --- an existing [update] table gets the line (TOML allows the table only once) ---
@@ -108,7 +114,7 @@ teardown
 
 # --- XDG_CONFIG_HOME is where herdr looks when it's set ---
 setup yes
-HOME="$SCRATCH_HOME" XDG_CONFIG_HOME="$SCRATCH_HOME/xdg" PATH="$(mock_path)" bash "$REPO_ROOT/bin/ohmydebn-herdr-config"
+HOME="$SCRATCH_HOME" XDG_CONFIG_HOME="$SCRATCH_HOME/xdg" PATH="$(mock_path)" bash "$MOCK_DIR/herdr-config"
 assert_eq "XDG_CONFIG_HOME: written there" "False" "$(version_check "$SCRATCH_HOME/xdg/herdr/config.toml")"
 teardown
 
@@ -128,7 +134,7 @@ teardown
 # 66-row window. script(1) gives the run a terminal of that size.
 setup yes
 HOME="$SCRATCH_HOME" PATH="$(mock_path)" script -qec \
-  "stty rows 66 cols 120; bash '$REPO_ROOT/bin/ohmydebn-herdr-config'" /dev/null </dev/null >/dev/null 2>&1
+  "stty rows 66 cols 120; bash '$MOCK_DIR/herdr-config'" /dev/null </dev/null >/dev/null 2>&1
 assert_eq "in a 66-row terminal: version_check is off" "False" "$(version_check "$CONFIG")"
 assert_not_contains "in a 66-row terminal: no terminal height written" "$(cat "$CONFIG")" "66"
 teardown
@@ -143,9 +149,11 @@ assert_eq "broken by the terminal height: version_check is off again" "False" "$
 assert_eq "broken by the terminal height: the rest kept" \
   "$(printf 'onboarding = false\n[update]\n# Set by OhMyDebn: herdr is updated through apt (ohmydebn-update).\nversion_check = false\n\n[theme]\nname = "nord"')" \
   "$(cat "$CONFIG")"
+assert_eq "repaired: has a running herdr server reload it" "herdr server reload-config" "$(cat "$MOCK_CALLS")"
 BEFORE=$(cat "$CONFIG")
+: >"$MOCK_CALLS"
 run_config
-assert_eq "repaired: a second run changes nothing" "$BEFORE" "$(cat "$CONFIG")"
+assert_eq "repaired: a second run changes nothing" "$BEFORE" "$(cat "$MOCK_CALLS")$(cat "$CONFIG")"
 teardown
 
 # --- the repair keeps a symlinked config a link ---

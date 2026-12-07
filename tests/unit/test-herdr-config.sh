@@ -122,4 +122,51 @@ assert_eq "symlinked config: still a link" "yes" "$([ -L "$CONFIG" ] && echo yes
 assert_eq "symlinked config: the target gets the setting" "False" "$(version_check "$SCRATCH_HOME/dotfiles/herdr.toml")"
 teardown
 
+# --- run from a terminal: what's written isn't the terminal's height ---
+# bash sets LINES to the terminal's height after each command it runs, so
+# a script keeping the setting in a variable of that name wrote "66" in a
+# 66-row window. script(1) gives the run a terminal of that size.
+setup yes
+HOME="$SCRATCH_HOME" PATH="$(mock_path)" script -qec \
+  "stty rows 66 cols 120; bash '$REPO_ROOT/bin/ohmydebn-herdr-config'" /dev/null </dev/null >/dev/null 2>&1
+assert_eq "in a 66-row terminal: version_check is off" "False" "$(version_check "$CONFIG")"
+assert_not_contains "in a 66-row terminal: no terminal height written" "$(cat "$CONFIG")" "66"
+teardown
+
+# --- a config broken that way, marker set: put back as meant ---
+setup yes
+mkdir -p "$(dirname "$CONFIG")" "$(dirname "$STATE")"
+printf 'onboarding = false\n[update]\n66\n\n[theme]\nname = "nord"\n' >"$CONFIG"
+touch "$STATE"
+run_config
+assert_eq "broken by the terminal height: version_check is off again" "False" "$(version_check "$CONFIG")"
+assert_eq "broken by the terminal height: the rest kept" \
+  "$(printf 'onboarding = false\n[update]\n# Set by OhMyDebn: herdr is updated through apt (ohmydebn-update).\nversion_check = false\n\n[theme]\nname = "nord"')" \
+  "$(cat "$CONFIG")"
+BEFORE=$(cat "$CONFIG")
+run_config
+assert_eq "repaired: a second run changes nothing" "$BEFORE" "$(cat "$CONFIG")"
+teardown
+
+# --- the repair keeps a symlinked config a link ---
+setup yes
+mkdir -p "$(dirname "$CONFIG")" "$(dirname "$STATE")" "$SCRATCH_HOME/dotfiles"
+printf '[update]\n42\n' >"$SCRATCH_HOME/dotfiles/herdr.toml"
+ln -s "$SCRATCH_HOME/dotfiles/herdr.toml" "$CONFIG"
+touch "$STATE"
+run_config
+assert_eq "repair, symlinked config: still a link" "yes" "$([ -L "$CONFIG" ] && echo yes || echo no)"
+assert_eq "repair, symlinked config: the target repaired" "False" "$(version_check "$SCRATCH_HOME/dotfiles/herdr.toml")"
+teardown
+
+# --- a number that isn't right under [update] isn't touched ---
+setup yes
+mkdir -p "$(dirname "$CONFIG")" "$(dirname "$STATE")"
+printf '[update]\nversion_check = true\n66\n' >"$CONFIG"
+touch "$STATE"
+BEFORE=$(cat "$CONFIG")
+run_config
+assert_eq "number elsewhere: left alone" "$BEFORE" "$(cat "$CONFIG")"
+teardown
+
 test_summary

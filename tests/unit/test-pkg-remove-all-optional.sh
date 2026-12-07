@@ -123,7 +123,7 @@ mock_bin dpkg <<'EOF'
 [[ "$1" == "-l" ]] && exit 1
 if [[ "$1" == "-s" ]]; then
   case "$2" in
-  claude-code | claude-desktop | brave-browser | brave-origin | ohmydebn-pi-coding-agent | ohmydebn-codex-cli | ohmydebn-t3code | ohmydebn-grok-build | ohmydebn-oh-my-pi | crush | opencode) exit 0 ;;
+  claude-code | claude-desktop | brave-browser | brave-origin | ohmydebn-pi-coding-agent | ohmydebn-codex-cli | ohmydebn-t3code | herdr-app | ohmydebn-grok-build | ohmydebn-oh-my-pi | crush | opencode) exit 0 ;;
   *) exit 1 ;;
   esac
 fi
@@ -160,6 +160,10 @@ mock_bin ohmydebn-t3code-remove <<'EOF'
 #!/bin/bash
 echo "ohmydebn-t3code-remove $*" >>"$MOCK_CALLS"
 EOF
+mock_bin ohmydebn-herdr-app-remove <<'EOF'
+#!/bin/bash
+echo "ohmydebn-herdr-app-remove $*" >>"$MOCK_CALLS"
+EOF
 mock_bin ohmydebn-grok-remove <<'EOF'
 #!/bin/bash
 echo "ohmydebn-grok-remove $*" >>"$MOCK_CALLS"
@@ -184,6 +188,7 @@ assert_contains "dedicated-remove loop: installed Claude Desktop gets removed" "
 assert_contains "Pi special case: installed Pi gets removed" "$CALLS" "ohmydebn-pi-remove --skip-prompt"
 assert_contains "Codex special case: installed Codex gets removed" "$CALLS" "ohmydebn-codex-remove --skip-prompt"
 assert_contains "T3 Code special case: installed T3 Code gets removed" "$CALLS" "ohmydebn-t3code-remove --skip-prompt"
+assert_contains "dedicated-remove loop: installed Herdr gets removed" "$CALLS" "ohmydebn-herdr-app-remove --skip-prompt"
 assert_contains "Grok Build special case: installed Grok Build gets removed" "$CALLS" "ohmydebn-grok-remove --skip-prompt"
 assert_contains "Oh My Pi special case: installed Oh My Pi gets removed" "$CALLS" "ohmydebn-omp-remove --skip-prompt"
 assert_contains "dedicated-remove loop: installed Crush gets removed" "$CALLS" "ohmydebn-crush-remove --skip-prompt"

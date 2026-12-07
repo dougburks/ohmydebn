@@ -1,0 +1,23 @@
+#!/bin/bash
+
+set -euo pipefail
+
+if ! dpkg -s "herdr-app" >/dev/null 2>&1; then
+  echo
+  echo "Herdr is not currently installed."
+else
+  if [ "${1:-}" != "--skip-prompt" ]; then
+    echo
+    echo "Continuing will remove Herdr. Your Herdr spaces and settings"
+    echo "in ~/.config/herdr-app are kept. Terminals still running in it keep"
+    echo "running until you restart the computer."
+    echo
+    echo "Press Enter to continue or Ctrl-C to cancel."
+    read -r
+  fi
+  sudo /usr/bin/apt update
+  # herdr-core too, unless something else needs it: autoremove takes it
+  # when only herdr-app did.
+  sudo /usr/bin/apt -y purge herdr-app
+  sudo /usr/bin/apt -y autoremove
+fi

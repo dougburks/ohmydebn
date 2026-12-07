@@ -1,0 +1,15 @@
+#!/bin/bash
+#
+# Opens Herdr's desktop app, installing it first via ohmydebn-herdr-app-install
+# if it isn't already present. (ohmydebn-herdr is the terminal herdr, a
+# different app.)
+
+set -euo pipefail
+
+if ! dpkg -s "herdr-app" >/dev/null 2>&1; then
+  /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Herdr" /usr/share/ohmydebn/bin/ohmydebn-herdr-app-install
+fi
+
+if dpkg -s "herdr-app" >/dev/null 2>&1; then
+  exec /usr/bin/herdr-app "$@"
+fi

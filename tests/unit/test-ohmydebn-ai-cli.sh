@@ -17,7 +17,7 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 echo "=== bin/ohmydebn-ai-cli ==="
 
 setup_mocks() {
-  for cmd in ohmydebn-opencode-cli ohmydebn-claude-code-cli ohmydebn-codex-cli ohmydebn-grok-cli ohmydebn-crush-cli ohmydebn-omp-cli ohmydebn-pi-cli ohmydebn-chatgpt ohmydebn-t3code ohmydebn-claude-desktop ohmydebn-opencode-desktop ohmydebn-code; do
+  for cmd in ohmydebn-opencode-cli ohmydebn-claude-code-cli ohmydebn-codex-cli ohmydebn-grok-cli ohmydebn-crush-cli ohmydebn-omp-cli ohmydebn-pi-cli ohmydebn-chatgpt ohmydebn-t3code ohmydebn-herdr-app ohmydebn-claude-desktop ohmydebn-opencode-desktop ohmydebn-code; do
     mock_bin "$cmd" <<EOF
 #!/bin/bash
 echo "$cmd \$*" >>"\$MOCK_CALLS"
@@ -54,9 +54,10 @@ declare -A CLI_EXPECTED=(
   [crush]="ohmydebn-crush-cli"
   [omp]="ohmydebn-omp-cli"
   [pi]="ohmydebn-pi-cli"
-  # T3 Code, Claude Desktop and OpenCode Desktop are GUIs, but they have no
+  # T3 Code, Herdr, Claude Desktop and OpenCode Desktop are GUIs, but they have no
   # "open this directory" argument.
   [t3code]="ohmydebn-t3code"
+  [herdr-app]="ohmydebn-herdr-app"
   [claude-desktop]="ohmydebn-claude-desktop"
   [opencode-desktop]="ohmydebn-opencode-desktop"
 )

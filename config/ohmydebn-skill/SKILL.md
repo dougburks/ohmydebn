@@ -55,7 +55,7 @@ This directory contains OhMyDebn's source files managed by the ohmydebn deb pack
 
 **OhMyDebn Features:**
 - **Desktop Effects**: Enabled by default, disable via System Settings → Effects
-- **AI assistants**: optional installs from Apps > AI (OpenCode and OpenCode Desktop, Claude Code, Codex, Grok Build, Crush, Pi, Oh My Pi, T3 Code and more). `Super + A` opens the default one, chosen in Setup > Defaults > Agent (OpenCode until changed; with none chosen and OpenCode not installed, it opens Apps > AI to pick one). `Super` + the key left of `1` (`ohmydebn-console`) toggles a drop-down console running the default terminal assistant (or a shell), which keeps running while hidden. Installed ones are kept current via `ohmydebn-update`
+- **AI assistants**: optional installs from Apps > AI (OpenCode and OpenCode Desktop, Claude Code, Codex, Grok Build, Crush, Pi, Oh My Pi, T3 Code, Herdr and more). `Super + A` opens the default one, chosen in Setup > Defaults > Agent (OpenCode until changed; with none chosen and OpenCode not installed, it opens Apps > AI to pick one). `Super` + the key left of `1` (`ohmydebn-console`) toggles a drop-down console running the default terminal assistant (or a shell), which keeps running while hidden. Installed ones are kept current via `ohmydebn-update`
 - **Apps Menu**: GTK app launcher (`ohmydebn-menu-picker --apps`), `Super + R` or OhMyDebn Menu → Apps → Other Apps
 
 ## System Architecture

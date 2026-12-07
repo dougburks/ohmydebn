@@ -734,6 +734,7 @@ declare -A AI_INSTALLER_TO_NAME=(
   [ohmydebn-omp-install]=omp
   [ohmydebn-pi-install]=pi
   [ohmydebn-t3code-install]=t3code
+  [ohmydebn-herdr-app-install]=herdr-app
   [ohmydebn-code-install]=vscode
 )
 CHECKED=0
@@ -1294,6 +1295,7 @@ PRESENTATION_TITLE_OWNERS=(
   "ohmydebn-claude-desktop:Claude Desktop"
   "ohmydebn-opencode-desktop:OpenCode Desktop"
   "ohmydebn-t3code:T3 Code"
+  "ohmydebn-herdr-app:Herdr"
   "ohmydebn-code:VSCode"
   "ohmydebn-brave-origin:Brave Origin"
   "ohmydebn-brave-browser:Brave Browser"
@@ -1323,7 +1325,7 @@ echo "-- wmClass-only tile-rules.json entries exist (regression guard) --"
 # themselves came from a live wmctrl/Looking Glass check each time (see
 # the scripts' own commit history), not something re-derivable from
 # source, so this can only check presence, not correctness.
-WMCLASS_ONLY_ENTRIES=(code Chatgpt com.anthropic.Claude com.t3tools.T3Code ai.opencode.desktop Brave-origin
+WMCLASS_ONLY_ENTRIES=(code Chatgpt com.anthropic.Claude com.t3tools.T3Code herdr-app ai.opencode.desktop Brave-origin
   Brave-browser KeePassXC Gedit Aether
   ohmydebn-pdf-sign)
 for WMCLASS in "${WMCLASS_ONLY_ENTRIES[@]}"; do

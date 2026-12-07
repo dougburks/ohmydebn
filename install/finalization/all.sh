@@ -5,6 +5,7 @@
 # the applet ID fix), and clearing it here threw their requests away.
 
 source $OHMYDEBN_INSTALL/finalization/updates.sh
+source $OHMYDEBN_INSTALL/finalization/background-renamed.sh
 source $OHMYDEBN_INSTALL/finalization/theme-carousel-cache.sh
 source $OHMYDEBN_INSTALL/finalization/gtile-restart-flag.sh
 source $OHMYDEBN_INSTALL/finalization/keybinding.sh

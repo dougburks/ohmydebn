@@ -81,7 +81,7 @@ A launcher that opens a terminal window passes `--title`, and `config/tile-rules
 
 First check it can be installed the way [What OhMyDebn installs](#what-ohmydebn-installs) requires.
 
-1. If OhMyDebn packages it, a build script in `ohmydebn-package-build`. Turn off the app's self-updater: apt updates it.
+1. If OhMyDebn packages it, a build script in `ohmydebn-package-build`, naming its package and version with `package_version` before it downloads anything (see that repo's README). Turn off the app's self-updater: apt updates it.
 2. `bin/ohmydebn-<name>`, `-install`, `-remove`, and `-run`/`-cli` for terminal tools. The installer asks `ohmydebn-ai-set-default --ask <name> || true` unless `--skip-prompt`.
 3. Add the name to `ohmydebn-ai-set-default` (the name list, `display_name` and `package_of`), `ohmydebn-ai`, `ohmydebn-ai-cli`, and the doctor's valid-name list.
 4. An Apps > AI item in `bin/ohmydebn-menu`, which only opens the tool.

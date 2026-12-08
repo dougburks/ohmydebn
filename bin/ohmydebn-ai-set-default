@@ -45,8 +45,8 @@ display_name() {
   omp) echo "Oh My Pi" ;;
   pi) echo "Pi" ;;
   t3code) echo "T3 Code" ;;
-  herdr) echo "herdr" ;;
-  herdr-app) echo "Herdr" ;;
+  herdr) echo "Herdr TUI" ;;
+  herdr-app) echo "Herdr App" ;;
   vscode) echo "VS Code" ;;
   esac
 }

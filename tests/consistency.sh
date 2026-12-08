@@ -297,6 +297,38 @@ for start in "${BLOCK_STARTS[@]}"; do
 done
 echo "  checked $CHECKED case arms across menu()-driven blocks"
 
+# A case runs the *first* arm whose glob matches, so an item can be caught
+# by an earlier arm meant for another one: when Herdr App joined Apps > AI,
+# OpenCode App's *App* arm came first and would have opened OpenCode App
+# for it. Every item must reach an arm of its own.
+echo
+echo "-- ohmydebn-menu items each reach their own case arm --"
+CHECKED=0
+for start in "${BLOCK_STARTS[@]}"; do
+  rel_end=$(tail -n "+$start" "$MENU_FILE" | grep -n '^\s*esac' | head -1 | cut -d: -f1)
+  end=$((start + rel_end - 1))
+  block=$(sed -n "${start},${end}p" "$MENU_FILE")
+  items=$(echo "$block" | grep -oP 'menu "[^"]*" "\K[^"]*' | head -1)
+  mapfile -t ARMS < <(echo "$block" | grep -oP '^\s*\*\K[^*]+(?=\*\))')
+  declare -A REACHED=()
+  while IFS= read -r item; do
+    [[ -z "$item" ]] && continue
+    CHECKED=$((CHECKED + 1))
+    for kw in "${ARMS[@]}"; do
+      if [[ "$item" == *"$kw"* ]]; then
+        if [[ -n "${REACHED[$kw]:-}" ]]; then
+          echo "  FAIL - '$item' and '${REACHED[$kw]}' both reach the arm '*${kw}*)' (block starting at line $start) - an earlier arm catches one of them"
+          FAIL=$((FAIL + 1))
+        fi
+        REACHED[$kw]="$item"
+        break
+      fi
+    done
+  done < <(printf '%b\n' "$items")
+  unset REACHED
+done
+echo "  checked $CHECKED menu items"
+
 # -- check 9: no two keybindings bind the same key combo --
 
 echo

@@ -77,12 +77,82 @@ assert_contains "not installed: asks about the default AI assistant" "$CALLS" "a
 assert_contains "not installed: opens it once installed" "$CALLS" "herdr-app "
 mock_cleanup
 
-# --- without systemd (MX Linux with sysvinit): terminals end with the app ---
+# --- without systemd (Devuan, LCOS, MX Linux with sysvinit): terminals
+# outlive the window but not the login ---
 setup no
 rmdir "$MOCK_DIR/systemd"
 OUTPUT=$(run ohmydebn-herdr-app-install < <(printf '\n') 2>&1)
-assert_contains "no systemd: says terminals stop with the window" "$OUTPUT" "Without systemd, they stop when you close its window."
-assert_not_contains "no systemd: doesn't promise they outlast the login" "$OUTPUT" "after you log out"
+assert_contains "no systemd: says terminals outlive the window but not the login" "$OUTPUT" \
+  "Without systemd, they keep running when you close its window, but not after you log out."
+assert_not_contains "no systemd: doesn't say they stop with the window" "$OUTPUT" "they stop when you close"
+mock_cleanup
+
+# --- an unreachable herdr-core after a logout without systemd ---
+# Without systemd, herdr-core runs detached and outlives the login, but the
+# logout deletes its socket in the runtime directory while it keeps its
+# lock: Herdr then can't connect and can't start another core. The launcher
+# stops it first. pgrep/pkill are mocked: MOCK_DIR/core-running stands for
+# a running core, MOCK_DIR/core-young for one still starting up.
+# core_setup <systemd: yes|no> <core: running|young|none> <socket: yes|no>
+core_setup() {
+  setup yes
+  [[ "$1" == "no" ]] && rmdir "$MOCK_DIR/systemd"
+  [[ "$2" != "none" ]] && touch "$MOCK_DIR/core-running"
+  [[ "$2" == "young" ]] && touch "$MOCK_DIR/core-young"
+  RUNDIR="$MOCK_DIR/run"
+  mkdir -p "$RUNDIR/herdr-core"
+  [[ "$3" == "yes" ]] && python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$RUNDIR/herdr-core/default.sock"
+  mock_bin pgrep <<'EOF2'
+#!/bin/bash
+[[ -f "$MOCK_DIR/core-running" ]] || exit 1
+[[ "$*" == *--older* && -f "$MOCK_DIR/core-young" ]] && exit 1
+exit 0
+EOF2
+  mock_bin pkill <<'EOF2'
+#!/bin/bash
+mock_log "pkill $*"
+rm -f "$MOCK_DIR/core-running"
+EOF2
+  mock_bin sleep <<'EOF2'
+#!/bin/bash
+EOF2
+}
+run_app() {
+  XDG_RUNTIME_DIR="$RUNDIR" XDG_CONFIG_HOME="$MOCK_DIR/config" HC_SESSION="" HC_SOCKET="" run ohmydebn-herdr-app </dev/null >/dev/null 2>&1
+}
+
+core_setup no running no
+run_app
+CALLS=$(cat "$MOCK_CALLS")
+assert_contains "no systemd, core without its socket: stopped" "$CALLS" "pkill -u $(id -u) -x herdr-core"
+assert_contains "no systemd, core without its socket: then opens Herdr" "$CALLS" "herdr-app "
+mock_cleanup
+
+core_setup no running yes
+run_app
+assert_not_contains "no systemd, core with its socket: left running" "$(cat "$MOCK_CALLS")" "pkill"
+mock_cleanup
+
+core_setup no young no
+run_app
+assert_not_contains "no systemd, core still starting up: left alone" "$(cat "$MOCK_CALLS")" "pkill"
+mock_cleanup
+
+core_setup no none no
+run_app
+assert_not_contains "no systemd, no core: nothing stopped" "$(cat "$MOCK_CALLS")" "pkill"
+mock_cleanup
+
+core_setup yes running no
+run_app
+assert_not_contains "with systemd: the core is never stopped" "$(cat "$MOCK_CALLS")" "pkill"
+mock_cleanup
+
+core_setup no running no
+mkdir -p "$MOCK_DIR/config/herdr-core"
+echo 'socket = "/tmp/elsewhere.sock"' >"$MOCK_DIR/config/herdr-core/config.toml"
+run_app
+assert_not_contains "no systemd, socket set in herdr-core's config: left alone" "$(cat "$MOCK_CALLS")" "pkill"
 mock_cleanup
 
 # --- not installed, Ctrl-C at the prompt: nothing installed or opened ---

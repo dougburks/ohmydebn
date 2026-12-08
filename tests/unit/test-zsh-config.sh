@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Unit tests for install/config/zsh.sh, focused on the newest state-gated
-# blocks: PI_ALIAS_STATE, CODEX_ALIAS_STATE, GROK_ALIAS_STATE, CRUSH_ALIAS_STATE, OMP_ALIAS_STATE and AI_CLI_ALIAS_STATE (append the `pi`, `codex`, `grok`, `omp` and `a`
+# blocks: PI_ALIAS_STATE, CODEX_ALIAS_STATE, GROK_ALIAS_STATE, CRUSH_ALIAS_STATE, OMP_ALIAS_STATE, HERDR_ALIAS_STATE and AI_CLI_ALIAS_STATE (append the `pi`, `codex`, `grok`, `omp`, `herdr` and `a`
 # aliases, same shape as the pre-existing GRC_STATE/COLOR_MAN_STATE blocks -
 # deliberately NOT baked into config/.zshrc itself, so they don't double up
 # on a fresh install where ZSHRC_STATE also copies the template) and
@@ -62,6 +62,10 @@ assert_eq "fresh install: crush-alias state marker written" "yes" \
   "$([ -f "$SCRATCH_HOME/.local/state/ohmydebn-config/crush-alias" ] && echo yes || echo no)"
 OMP_COUNT=$(grep -Fc "alias omp='$MOCK_BIN/ohmydebn-omp-cli'" "$SCRATCH_HOME/.zshrc")
 assert_eq "fresh install: omp alias appears exactly once" "1" "$OMP_COUNT"
+HERDR_COUNT=$(grep -Fc "alias herdr='$MOCK_BIN/ohmydebn-herdr-cli'" "$SCRATCH_HOME/.zshrc")
+assert_eq "fresh install: herdr alias appears exactly once" "1" "$HERDR_COUNT"
+assert_eq "fresh install: herdr-alias state marker written" "yes" \
+  "$([ -f "$SCRATCH_HOME/.local/state/ohmydebn-config/herdr-alias" ] && echo yes || echo no)"
 assert_eq "fresh install: opencode-cli-alias state marker written" "yes" \
   "$([ -f "$SCRATCH_HOME/.local/state/ohmydebn-config/opencode-cli-alias" ] && echo yes || echo no)"
 AI_CLI_COUNT=$(grep -Fc "alias a='$MOCK_BIN/ohmydebn-ai-cli'" "$SCRATCH_HOME/.zshrc")
@@ -122,6 +126,8 @@ CRUSH_COUNT=$(grep -Fc "alias crush='$MOCK_BIN/ohmydebn-crush-cli'" "$SCRATCH_HO
 assert_eq "pre-existing install: crush alias appended exactly once" "1" "$CRUSH_COUNT"
 OMP_COUNT=$(grep -Fc "alias omp='$MOCK_BIN/ohmydebn-omp-cli'" "$SCRATCH_HOME/.zshrc")
 assert_eq "pre-existing install: omp alias appended exactly once" "1" "$OMP_COUNT"
+HERDR_COUNT=$(grep -Fc "alias herdr='$MOCK_BIN/ohmydebn-herdr-cli'" "$SCRATCH_HOME/.zshrc")
+assert_eq "pre-existing install: herdr alias appended exactly once" "1" "$HERDR_COUNT"
 AI_CLI_COUNT=$(grep -Fc "alias a='$MOCK_BIN/ohmydebn-ai-cli'" "$SCRATCH_HOME/.zshrc")
 assert_eq "pre-existing install: a alias appended exactly once" "1" "$AI_CLI_COUNT"
 assert_eq "pre-existing install: prompt-speed block appended exactly once" "1" \

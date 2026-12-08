@@ -303,7 +303,7 @@ get_apps_picker_result() {
 # get_picker_result waits via `wait` on a backgrounded read rather than a
 # bare blocking read, see its own comment - $(...) here would have handed
 # right back the exact orphaned-picker problem that comment describes,
-# just one layer further out. Every one of this file's 32 call sites
+# just one layer further out. Every one of this file's call sites
 # changed together with this function for that reason.
 #
 # menu() is the one place that resolves a search into a descendant several
@@ -337,7 +337,7 @@ get_apps_picker_result() {
 # result (no " > ") is an ordinary same-level pick, set unchanged exactly
 # like before this feature existed.
 menu() {
-  # prompt ($1) is accepted but unused - kept so all 32 existing
+  # prompt ($1) is accepted but unused - kept so the existing
   # `menu "Title" "items"` call sites don't need editing further, even
   # though ohmydebn-menu-picker doesn't currently show a title anywhere
   # (no titlebar; the window is undecorated).
@@ -528,9 +528,9 @@ show_utility_menu() {
 }
 
 show_terminals_menu() {
-  menu "Terminals" "  herdr\n  PowerShell\n  tmux\n  zsh"
+  menu "Terminals" "  Herdr TUI\n  PowerShell\n  tmux\n  zsh"
   case "$MENU_RESULT" in
-  *herdr*) /usr/share/ohmydebn/bin/ohmydebn-herdr ;;
+  *Herdr*) /usr/share/ohmydebn/bin/ohmydebn-herdr ;;
   *PowerShell*) /usr/share/ohmydebn/bin/ohmydebn-powershell ;;
   *tmux*) /usr/share/ohmydebn/bin/ohmydebn-tmux ;;
   *zsh*) /usr/share/ohmydebn/bin/ohmydebn-terminal ;;
@@ -638,10 +638,13 @@ show_ai_menu() {
   # Picking one just opens it. The default that ohmydebn-ai (Super+A)
   # launches is chosen when a tool is installed (its installer asks) or
   # later in Setup > Defaults > Agent (pick_default_agent).
-  menu "AI" "󱚤  OpenCode (supports free/$ models)\n󱚤  OpenCode App (desktop GUI)\n󱚤  Claude Code (Anthropic)\n󱚤  Claude Desktop (Anthropic GUI)\n󱚤  ChatGPT (OpenAI GUI)\n󱚤  Codex (OpenAI CLI)\n󱚤  Grok Build (xAI CLI)\n󱚤  Crush (Charm, any model)\n󱚤  Pi (earendil-works)\n󱚤  Oh My Pi (Stencil Labs)\n󱚤  T3 Code (agent GUI)\n  VSCode (GitHub Copilot AI)"
+  menu "AI" "󱚤  OpenCode (supports free/$ models)\n󱚤  OpenCode App (desktop GUI)\n󱚤  Claude Code (Anthropic)\n󱚤  Claude Desktop (Anthropic GUI)\n󱚤  ChatGPT (OpenAI GUI)\n󱚤  Codex (OpenAI CLI)\n󱚤  Grok Build (xAI CLI)\n󱚤  Crush (Charm, any model)\n󱚤  Pi (earendil-works)\n󱚤  Oh My Pi (Stencil Labs)\n󱚤  T3 Code (agent GUI)\n󱚤  Herdr TUI (agent terminal)\n󱚤  Herdr App (agent GUI)\n  VSCode (GitHub Copilot AI)"
   case "$MENU_RESULT" in
-  # Before *OpenCode*, which would match it too. (The menu tree and its
-  # checks read one-word patterns, so not *OpenCode Desktop*.)
+  # Herdr TUI and Herdr App before *App*, which would match Herdr App too,
+  # and *App* before *OpenCode*, which would match OpenCode App. (The menu
+  # tree and its checks read one-word patterns, so not *Herdr App*.)
+  *TUI*) /usr/share/ohmydebn/bin/ohmydebn-herdr ;;
+  *Herdr*) /usr/share/ohmydebn/bin/ohmydebn-herdr-app ;;
   *App*) /usr/share/ohmydebn/bin/ohmydebn-opencode-desktop ;;
   *OpenCode*) /usr/share/ohmydebn/bin/ohmydebn-opencode ;;
   *Desktop*) /usr/share/ohmydebn/bin/ohmydebn-claude-desktop ;;

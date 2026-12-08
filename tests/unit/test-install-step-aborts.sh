@@ -9,7 +9,9 @@
 # - config/alacritty.sh: a stray ~/.config/alacritty.toml with no
 #   ~/.config/alacritty directory made its mv of that directory fail.
 # - config/theme.sh: ln -s of Aether's state link failed when the link
-#   already existed.
+#   already existed, and ln -s of ~/.config/omarchy when a link there led
+#   nowhere.
+# - config/bat.sh: the same for a /usr/local/bin/bat leading nowhere.
 
 set -uo pipefail
 
@@ -37,6 +39,14 @@ EOF2
     ohmydebn-theme-set-picker ohmydebn-theme-set-colors-delete; do
     printf '#!/bin/bash\nmock_log "%s $*"\n' "$cmd" | mock_bin "$cmd"
   done
+  mock_bin sudo <<'EOF2'
+#!/bin/bash
+"$@"
+EOF2
+  mock_bin bat <<'EOF2'
+#!/bin/bash
+mock_log "bat $*"
+EOF2
 }
 
 teardown() {
@@ -46,7 +56,7 @@ teardown() {
 
 # run_step <install/config/name.sh>: sourced under set -e, as install.sh does
 run_step() {
-  sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g; s#/usr/share/ohmydebn/config#$REPO_ROOT/config#g" \
+  sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g; s#/usr/share/ohmydebn/config#$REPO_ROOT/config#g; s#/usr/local/bin/bat#$SCRATCH_HOME/usr-local-bin/bat#g" \
     "$REPO_ROOT/install/$1" >"$MOCK_DIR/step.sh"
   HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash -c 'set -e; source "$1"; echo "run finished"' _ "$MOCK_DIR/step.sh" \
     </dev/null >"$MOCK_DIR/out" 2>&1
@@ -71,6 +81,23 @@ assert_eq "theme: the link still points at OhMyDebn's current theme" "$SCRATCH_H
   "$(readlink "$SCRATCH_HOME/.local/state/omarchy/current")"
 assert_eq "theme: its marker is written" "yes" \
   "$([[ -f $SCRATCH_HOME/.local/state/ohmydebn-config/omarchy-theme-url-handler-20260814 ]] && echo yes || echo no)"
+teardown
+
+# --- theme.sh: ~/.config/omarchy is a link that leads nowhere ---
+setup
+mkdir -p "$SCRATCH_HOME/.config"
+ln -s "$SCRATCH_HOME/gone" "$SCRATCH_HOME/.config/omarchy"
+run_step config/theme.sh
+assert_eq "theme, dangling ~/.config/omarchy: now points at ~/.config/ohmydebn" "$SCRATCH_HOME/.config/ohmydebn" \
+  "$(readlink "$SCRATCH_HOME/.config/omarchy")"
+teardown
+
+# --- bat.sh: /usr/local/bin/bat is a link that leads nowhere ---
+setup
+mkdir -p "$SCRATCH_HOME/usr-local-bin"
+ln -s /nonexistent/batcat "$SCRATCH_HOME/usr-local-bin/bat"
+run_step config/bat.sh
+assert_eq "bat, dangling link: now points at batcat" "/usr/bin/batcat" "$(readlink "$SCRATCH_HOME/usr-local-bin/bat")"
 teardown
 
 test_summary

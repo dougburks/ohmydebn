@@ -7,7 +7,9 @@ fi
 BAT_BIN=/usr/local/bin/bat
 if [ ! -e $BAT_BIN ]; then
   /usr/share/ohmydebn/bin/ohmydebn-headline "Creating symbolic link for bat"
-  sudo ln -s /usr/bin/batcat /usr/local/bin/bat
+  # -fn replaces a link that leads nowhere, which passes the -e test; a
+  # plain ln -s failed on it, stopping the install on every update.
+  sudo ln -sfn /usr/bin/batcat /usr/local/bin/bat
 fi
 
 BAT_STATE=~/.local/state/ohmydebn-config/bat-20251110

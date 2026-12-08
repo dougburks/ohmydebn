@@ -1,0 +1,44 @@
+#!/bin/bash
+
+set -euo pipefail
+
+SKIP_PROMPT=false
+if [ "${1:-}" = "--skip-prompt" ]; then
+  SKIP_PROMPT=true
+fi
+
+if ! dpkg -s "herdr-app" >/dev/null 2>&1; then
+  if [ "$SKIP_PROMPT" = false ]; then
+    echo
+    echo "Herdr is not currently installed."
+    echo
+    echo "Continuing will install it, built from:"
+    echo "https://github.com/herdrdev/herdr-app"
+    echo
+    echo "Herdr keeps your terminals and AI coding agents in spaces and tabs."
+    # herdr-core keeps them running as systemd user services, turning on
+    # linger (loginctl enable-linger) so they outlast the login too.
+    # Without systemd (Devuan, LCOS, MX Linux started with sysvinit) it runs
+    # detached, which outlives the window, but a logout deletes its socket,
+    # so ohmydebn-herdr-app starts a new one at the next login.
+    if [ -d /run/systemd/system ]; then
+      echo "They keep running when you close its window, and after you log out."
+    else
+      echo "Without systemd, they keep running when you close its window, but not after you log out."
+    fi
+    echo
+    echo "Press Enter to continue or Ctrl-C to cancel."
+    read -r
+  fi
+  # Runs on demand (via ohmydebn-herdr-app when it isn't installed yet),
+  # outside install.sh/ohmydebn-update's own flow, so it needs its own
+  # apt update first. herdr-app brings herdr-core, which runs its
+  # terminals, with it: both from OhMyDebn's repo and updated by apt, so
+  # the app never fetches a core of its own.
+  sudo /usr/bin/apt update
+  sudo /usr/bin/apt -y install herdr-app
+
+  if [ "$SKIP_PROMPT" = false ]; then
+    /usr/share/ohmydebn/bin/ohmydebn-ai-set-default --ask herdr-app || true
+  fi
+fi

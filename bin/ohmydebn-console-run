@@ -21,7 +21,7 @@ while IFS=$'\t' read -r installed_name installed_label; do
 done < <(/usr/share/ohmydebn/bin/ohmydebn-ai-set-default --list-installed 2>/dev/null)
 
 case "$name" in
-opencode | claude-code | codex | grok | crush | omp | pi) terminal_ai=true ;;
+opencode | claude-code | codex | grok | crush | omp | pi | herdr) terminal_ai=true ;;
 *) terminal_ai=false ;;
 esac
 

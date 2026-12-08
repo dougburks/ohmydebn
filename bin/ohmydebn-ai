@@ -34,7 +34,7 @@ resolve() {
   if [[ -f "$DEFAULT_AI_FILE" ]]; then
     stored=$(<"$DEFAULT_AI_FILE")
     case "$stored" in
-    opencode | opencode-desktop | claude-code | claude-desktop | chatgpt | codex | grok | crush | omp | pi | t3code | vscode)
+    opencode | opencode-desktop | claude-code | claude-desktop | chatgpt | codex | grok | crush | omp | pi | t3code | herdr | herdr-app | vscode)
       echo "$stored"
       return
       ;;
@@ -100,5 +100,7 @@ claude-desktop) exec /usr/share/ohmydebn/bin/ohmydebn-claude-desktop ;;
 chatgpt) exec /usr/share/ohmydebn/bin/ohmydebn-chatgpt ;;
 crush) exec /usr/share/ohmydebn/bin/ohmydebn-crush ;;
 t3code) exec /usr/share/ohmydebn/bin/ohmydebn-t3code ;;
+herdr) exec /usr/share/ohmydebn/bin/ohmydebn-herdr ;;
+herdr-app) exec /usr/share/ohmydebn/bin/ohmydebn-herdr-app ;;
 vscode) exec /usr/share/ohmydebn/bin/ohmydebn-code ;;
 esac

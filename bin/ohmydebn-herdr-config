@@ -9,23 +9,52 @@
 # ohmydebn-herdr-install right after installing herdr. The marker keeps a
 # user who later turns the check back on (or deletes the line) from having
 # it turned off again.
+#
+# Before 4.19.0 the lines below were in a variable named LINES, which bash
+# itself sets to the terminal's height after each command it runs (its
+# checkwinsize option, on by default). Run from a terminal, as herdr's
+# installer is, it wrote that height under [update] instead: "66" in a
+# 66-row window, which herdr can't parse, so it ignored the whole file and
+# its update check came back on. Every run puts a line like that back the
+# way it was meant to be, marker or not; there's never one otherwise,
+# since a bare number isn't valid TOML.
 
 set -euo pipefail
 
 STATE=~/.local/state/ohmydebn-config/herdr-version-check-off
 
 dpkg -s herdr >/dev/null 2>&1 || exit 0
-[ -f "$STATE" ] && exit 0
 
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/herdr/config.toml"
-LINES='# Set by OhMyDebn: herdr is updated through apt (ohmydebn-update).
+SETTING='# Set by OhMyDebn: herdr is updated through apt (ohmydebn-update).
 version_check = false'
+
+# The repair: a bare number right under the [update] header. Written in
+# place (cat >, not mv), like the rest of this script, so a symlinked
+# config stays a link. The setting goes to awk through ENVIRON rather
+# than -v, which would process backslashes in it.
+UPDATE_HEADER='^[[:space:]]*\[update\][[:space:]]*(#.*)?$'
+if [ -f "$CONFIG" ] && awk 'prev ~ /^[[:space:]]*\[update\][[:space:]]*(#.*)?$/ && /^[[:space:]]*[0-9]+[[:space:]]*$/ { found = 1 } { prev = $0 } END { exit !found }' "$CONFIG"; then
+  OHMYDEBN_SETTING="$SETTING" awk \
+    'prev ~ /^[[:space:]]*\[update\][[:space:]]*(#.*)?$/ && /^[[:space:]]*[0-9]+[[:space:]]*$/ { print ENVIRON["OHMYDEBN_SETTING"]; prev = $0; next } { print; prev = $0 }' \
+    "$CONFIG" >"$CONFIG.ohmydebn-tmp"
+  cat "$CONFIG.ohmydebn-tmp" >"$CONFIG"
+  rm -f "$CONFIG.ohmydebn-tmp"
+  # herdr's server keeps running in the background and read the broken file
+  # when it started, so it would go on showing "config.toml invalid" and
+  # using defaults until it's restarted. Have a running one read the
+  # repaired file now. Without a server (or with a stale socket) this fails
+  # at once and starts nothing.
+  timeout 10 /usr/bin/herdr server reload-config </dev/null >/dev/null 2>&1 || true
+fi
+
+[ -f "$STATE" ] && exit 0
 
 if grep -qE '^[[:space:]]*version_check[[:space:]]*=' "$CONFIG" 2>/dev/null; then
   : # The user's own setting.
-elif grep -qE '^[[:space:]]*\[update\][[:space:]]*(#.*)?$' "$CONFIG" 2>/dev/null; then
+elif grep -qE "$UPDATE_HEADER" "$CONFIG" 2>/dev/null; then
   # Under the existing [update] table (TOML allows a table only once).
-  awk -v lines="$LINES" '!done && /^[[:space:]]*\[update\][[:space:]]*(#.*)?$/ { print; print lines; done = 1; next } { print }' \
+  OHMYDEBN_SETTING="$SETTING" awk '!done && /^[[:space:]]*\[update\][[:space:]]*(#.*)?$/ { print; print ENVIRON["OHMYDEBN_SETTING"]; done = 1; next } { print }' \
     "$CONFIG" >"$CONFIG.ohmydebn-tmp"
   cat "$CONFIG.ohmydebn-tmp" >"$CONFIG"
   rm -f "$CONFIG.ohmydebn-tmp"
@@ -33,7 +62,7 @@ else
   mkdir -p "$(dirname "$CONFIG")"
   # A blank line first only when appending to a config that has something.
   [ -s "$CONFIG" ] && echo >>"$CONFIG"
-  printf '[update]\n%s\n' "$LINES" >>"$CONFIG"
+  printf '[update]\n%s\n' "$SETTING" >>"$CONFIG"
 fi
 
 mkdir -p "$(dirname "$STATE")"

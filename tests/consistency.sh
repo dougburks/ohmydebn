@@ -297,6 +297,38 @@ for start in "${BLOCK_STARTS[@]}"; do
 done
 echo "  checked $CHECKED case arms across menu()-driven blocks"
 
+# A case runs the *first* arm whose glob matches, so an item can be caught
+# by an earlier arm meant for another one: when Herdr App joined Apps > AI,
+# OpenCode App's *App* arm came first and would have opened OpenCode App
+# for it. Every item must reach an arm of its own.
+echo
+echo "-- ohmydebn-menu items each reach their own case arm --"
+CHECKED=0
+for start in "${BLOCK_STARTS[@]}"; do
+  rel_end=$(tail -n "+$start" "$MENU_FILE" | grep -n '^\s*esac' | head -1 | cut -d: -f1)
+  end=$((start + rel_end - 1))
+  block=$(sed -n "${start},${end}p" "$MENU_FILE")
+  items=$(echo "$block" | grep -oP 'menu "[^"]*" "\K[^"]*' | head -1)
+  mapfile -t ARMS < <(echo "$block" | grep -oP '^\s*\*\K[^*]+(?=\*\))')
+  declare -A REACHED=()
+  while IFS= read -r item; do
+    [[ -z "$item" ]] && continue
+    CHECKED=$((CHECKED + 1))
+    for kw in "${ARMS[@]}"; do
+      if [[ "$item" == *"$kw"* ]]; then
+        if [[ -n "${REACHED[$kw]:-}" ]]; then
+          echo "  FAIL - '$item' and '${REACHED[$kw]}' both reach the arm '*${kw}*)' (block starting at line $start) - an earlier arm catches one of them"
+          FAIL=$((FAIL + 1))
+        fi
+        REACHED[$kw]="$item"
+        break
+      fi
+    done
+  done < <(printf '%b\n' "$items")
+  unset REACHED
+done
+echo "  checked $CHECKED menu items"
+
 # -- check 9: no two keybindings bind the same key combo --
 
 echo
@@ -734,6 +766,8 @@ declare -A AI_INSTALLER_TO_NAME=(
   [ohmydebn-omp-install]=omp
   [ohmydebn-pi-install]=pi
   [ohmydebn-t3code-install]=t3code
+  [ohmydebn-herdr-install]=herdr
+  [ohmydebn-herdr-app-install]=herdr-app
   [ohmydebn-code-install]=vscode
 )
 CHECKED=0
@@ -1294,6 +1328,7 @@ PRESENTATION_TITLE_OWNERS=(
   "ohmydebn-claude-desktop:Claude Desktop"
   "ohmydebn-opencode-desktop:OpenCode Desktop"
   "ohmydebn-t3code:T3 Code"
+  "ohmydebn-herdr-app:Herdr"
   "ohmydebn-code:VSCode"
   "ohmydebn-brave-origin:Brave Origin"
   "ohmydebn-brave-browser:Brave Browser"
@@ -1323,7 +1358,7 @@ echo "-- wmClass-only tile-rules.json entries exist (regression guard) --"
 # themselves came from a live wmctrl/Looking Glass check each time (see
 # the scripts' own commit history), not something re-derivable from
 # source, so this can only check presence, not correctness.
-WMCLASS_ONLY_ENTRIES=(code Chatgpt com.anthropic.Claude com.t3tools.T3Code ai.opencode.desktop Brave-origin
+WMCLASS_ONLY_ENTRIES=(code Chatgpt com.anthropic.Claude com.t3tools.T3Code herdr-app ai.opencode.desktop Brave-origin
   Brave-browser KeePassXC Gedit Aether
   ohmydebn-pdf-sign)
 for WMCLASS in "${WMCLASS_ONLY_ENTRIES[@]}"; do

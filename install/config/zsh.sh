@@ -135,6 +135,18 @@ EOF
   touch $CLAUDE_ALIAS_STATE
 fi
 
+# herdr is on PATH already; the alias runs it through ohmydebn-herdr-cli,
+# which installs it first when it isn't there, like the other AI aliases.
+HERDR_ALIAS_STATE=~/.local/state/ohmydebn-config/herdr-alias
+if [ ! -f $HERDR_ALIAS_STATE ]; then
+  cat <<EOF >>~/.zshrc
+
+# herdr, terminal workspace for AI coding agents, run in the current terminal
+alias herdr='/usr/share/ohmydebn/bin/ohmydebn-herdr-cli'
+EOF
+  touch $HERDR_ALIAS_STATE
+fi
+
 AI_CLI_ALIAS_STATE=~/.local/state/ohmydebn-config/ai-cli-alias
 if [ ! -f $AI_CLI_ALIAS_STATE ]; then
   cat <<EOF >>~/.zshrc

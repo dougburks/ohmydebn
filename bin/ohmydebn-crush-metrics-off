@@ -1,0 +1,43 @@
+#!/bin/bash
+#
+# Turns off Crush's usage metrics (PostHog events: model, token counts,
+# durations, OS and terminal, with an install ID), once per user. It sets
+# options.disable_metrics in ~/.config/crush/crush.json, the same file
+# ohmydebn-theme-set-crush selects its theme in, rather than an
+# environment variable in the launchers, so it also covers a plain `crush`
+# and Crush started from other programs. Crush reads its own saved
+# settings (~/.local/share/crush/crush.json) after this file, and the
+# marker makes this once, so a user who turns metrics back on keeps them.
+# A disable_metrics already in crush.json is the user's and is kept, and a
+# crush.json jq can't read (comments) is left alone.
+#
+# Run by ohmydebn-crush-install and, for installs that had Crush before
+# this, by install/config/crush.sh. Does nothing unless Crush is installed.
+
+set -euo pipefail
+
+CRUSH_BIN=/usr/bin/crush
+CRUSH_CONFIG="$HOME/.config/crush/crush.json"
+STATE=~/.local/state/ohmydebn-config/crush-metrics-off
+
+[[ -f "$STATE" ]] && exit 0
+[[ -x "$CRUSH_BIN" ]] || exit 0
+if ! command -v jq >/dev/null 2>&1; then
+  echo "ohmydebn-crush-metrics-off: jq is required, leaving Crush's metrics on" >&2
+  exit 0
+fi
+
+if [[ ! -f "$CRUSH_CONFIG" ]]; then
+  mkdir -p "$(dirname "$CRUSH_CONFIG")"
+  jq -n '{options: {disable_metrics: true}}' >"$CRUSH_CONFIG"
+elif ! jq -e '.options | has("disable_metrics")' "$CRUSH_CONFIG" >/dev/null 2>&1; then
+  TMP=$(mktemp "$CRUSH_CONFIG.XXXXXX")
+  if jq '.options.disable_metrics = true' "$CRUSH_CONFIG" >"$TMP" 2>/dev/null; then
+    mv -f "$TMP" "$CRUSH_CONFIG"
+  else
+    rm -f "$TMP"
+  fi
+fi
+
+mkdir -p "$(dirname "$STATE")"
+touch "$STATE"

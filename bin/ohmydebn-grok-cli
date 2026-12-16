@@ -11,4 +11,7 @@ if ! dpkg -s "ohmydebn-grok-build" >/dev/null 2>&1; then
 fi
 
 export GROK_DISABLE_AUTOUPDATER=1
+# No product analytics, usage metrics or crash reports, unless the user set
+# GROK_TELEMETRY_ENABLED themselves (true turns them back on).
+export GROK_TELEMETRY_ENABLED="${GROK_TELEMETRY_ENABLED:-false}"
 exec /usr/lib/ohmydebn-grok-build/grok "$@"

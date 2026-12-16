@@ -23,6 +23,9 @@ fi
 if dpkg -s "ohmydebn-grok-build" >/dev/null 2>&1; then
   mkdir -p ~/grok-sessions && cd "$(mktemp -d ~/grok-sessions/session-XXXXXX)"
   export GROK_DISABLE_AUTOUPDATER=1
+  # No product analytics, usage metrics or crash reports, unless the user
+  # set GROK_TELEMETRY_ENABLED themselves (true turns them back on).
+  export GROK_TELEMETRY_ENABLED="${GROK_TELEMETRY_ENABLED:-false}"
   # A starting prompt (from ohmydebn-ai: the AI button's Make a theme,
   # Make an app and Fix my desktop) opens the session with it as the
   # first message.

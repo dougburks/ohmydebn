@@ -5,8 +5,9 @@
 # - which mirror Codex's. The package (ohmydebn-grok-build) installs no
 # /usr/bin symlink, only /usr/lib/ohmydebn-grok-build/grok, so both runners
 # must exec that exact path, with Grok's own self-updater switched off
-# (apt updates it); -cli must forward its args; -run must start each
-# session in a fresh ~/grok-sessions directory; and -install must set up
+# (apt updates it) and its telemetry off unless the user turned it on;
+# -cli must forward its args; -run must start each session in a fresh
+# ~/grok-sessions directory; and -install must set up
 # Grok's terminal theme only when the user has no Grok config yet, and ask
 # about the default AI assistant unless run with --skip-prompt. dpkg/sudo/
 # apt and the binary itself are mocked, and the absolute binary path is
@@ -20,6 +21,8 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 echo "=== bin/ohmydebn-grok-cli / ohmydebn-grok-run / ohmydebn-grok-install ==="
 
 GROK_BIN=/usr/lib/ohmydebn-grok-build/grok
+# The launchers keep a value the user set; start from none.
+unset GROK_TELEMETRY_ENABLED
 
 # setup <installed: yes|no|after-apt>
 setup() {
@@ -39,7 +42,7 @@ exit 0
 EOF2
   mock_bin grok <<'EOF2'
 #!/bin/bash
-mock_log "grok $* (cwd=$PWD) (autoupdater-off=${GROK_DISABLE_AUTOUPDATER:-})"
+mock_log "grok $* (cwd=$PWD) (autoupdater-off=${GROK_DISABLE_AUTOUPDATER:-}) (telemetry=${GROK_TELEMETRY_ENABLED:-})"
 exit 0
 EOF2
   for helper in ohmydebn-show-logo ohmydebn-show-done; do
@@ -76,7 +79,15 @@ run ohmydebn-grok-cli --continue "fix the bug" >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "installed: -cli execs the packaged binary with its args forwarded" "$CALLS" "grok --continue fix the bug"
 assert_contains "installed: -cli turns off Grok's self-updater" "$CALLS" "(autoupdater-off=1)"
+assert_contains "installed: -cli turns off Grok's telemetry" "$CALLS" "(telemetry=false)"
 assert_not_contains "installed: -cli does not run apt" "$CALLS" "sudo"
+teardown
+
+# --- telemetry the user turned back on stays on, in both runners ---
+setup yes
+GROK_TELEMETRY_ENABLED=true run ohmydebn-grok-cli >/dev/null 2>&1
+GROK_TELEMETRY_ENABLED=true run ohmydebn-grok-run >/dev/null 2>&1
+assert_eq "user's GROK_TELEMETRY_ENABLED=true: kept by -cli and -run" "2" "$(grep -c '(telemetry=true)' "$MOCK_CALLS")"
 teardown
 
 # --- installed: -run starts a fresh session dir under ~/grok-sessions and execs there ---
@@ -85,6 +96,7 @@ run ohmydebn-grok-run >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "installed: -run execs the packaged binary" "$CALLS" "grok  (cwd=$SCRATCH_HOME/grok-sessions/session-"
 assert_contains "installed: -run turns off Grok's self-updater" "$CALLS" "(autoupdater-off=1)"
+assert_contains "installed: -run turns off Grok's telemetry" "$CALLS" "(telemetry=false)"
 assert_eq "installed: -run created exactly one session directory" "1" "$(find "$SCRATCH_HOME/grok-sessions" -mindepth 1 -maxdepth 1 -type d -name 'session-*' | wc -l)"
 assert_not_contains "installed: -run shows no install logo" "$CALLS" "ohmydebn-show-logo"
 teardown

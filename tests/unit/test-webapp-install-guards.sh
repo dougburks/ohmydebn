@@ -91,6 +91,22 @@ install_webapp "Missing Icon" "https://example.com" "https://example.com/404.png
 assert_contains "the icon is fetched with curl -f" "$(cat "$MOCK_CALLS")" "curl -fsSL"
 assert_eq "an icon that can't be downloaded writes no launcher" "" "$(find "$SCRATCH_HOME/.local/share/applications" -name '*.desktop')"
 
+# --- Never overwrite another app's launcher of the same name ---
+setup_mocks
+fresh_scratch_home
+APPS="$SCRATCH_HOME/.local/share/applications"
+printf '[Desktop Entry]\nName=Alacritty\nExec=alacritty\n' >"$APPS/Alacritty.desktop"
+install_webapp "Alacritty" "https://example.com" "https://example.com/icon.png"
+assert_eq "another app's launcher of that name: left as it was" "Exec=alacritty" "$(grep '^Exec=' "$APPS/Alacritty.desktop")"
+assert_eq "another app's launcher of that name: no icon fetched over its own" "" "$(cat "$MOCK_CALLS")"
+
+# --- ...but a web app's own launcher can be replaced (updating it) ---
+fresh_scratch_home
+APPS="$SCRATCH_HOME/.local/share/applications"
+install_webapp "Mail" "https://old.example.com" "https://example.com/icon.png"
+install_webapp "Mail" "https://new.example.com" "https://example.com/icon.png"
+assert_contains "an existing web app: updated" "$(grep '^Exec=' "$APPS/Mail.desktop")" "https://new.example.com"
+
 rm -rf "$SCRATCH_HOME"
 mock_cleanup
 test_summary

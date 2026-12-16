@@ -61,5 +61,19 @@ ARGV=$(python3 "$REPO_ROOT/tests/lib/desktop-exec-argv.py" "$MOCK_DIR/home/.loca
 assert_eq "a % and a backslash in the command reach it unchanged" 'printf
 50%\n' "$ARGV"
 
+# Never overwrite another app's launcher of the same name, but replace a
+# TUI's own (updating it).
+# install_tui starts from an empty home each time, so these keep theirs.
+install_tui_again() {
+  HOME="$MOCK_DIR/home" PATH="$(mock_path)" bash "$SCRIPT" "$@" </dev/null >/dev/null 2>&1
+}
+install_tui "Top" "htop" "https://example.com/icon.png"
+APPS="$MOCK_DIR/home/.local/share/applications"
+printf '[Desktop Entry]\nName=Alacritty\nExec=alacritty\n' >"$APPS/Alacritty.desktop"
+install_tui_again "Alacritty" "htop" "https://example.com/icon.png"
+assert_eq "another app's launcher of that name: left as it was" "Exec=alacritty" "$(grep '^Exec=' "$APPS/Alacritty.desktop")"
+install_tui_again "Top" "btop" "https://example.com/icon.png"
+assert_contains "an existing TUI launcher: updated" "$(grep '^Exec=' "$APPS/Top.desktop")" "btop"
+
 mock_cleanup
 test_summary

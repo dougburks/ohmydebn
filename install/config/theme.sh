@@ -24,9 +24,19 @@ fi
 # Symlink ~/.local/share/omarchy/themes to /usr/share/ohmydebn-themes for Aether theme builder
 OMARCHY_THEME_SYMLINK_STATE=~/.local/state/ohmydebn-config/omarchy-theme-symlink-20260325
 if [ ! -f $OMARCHY_THEME_SYMLINK_STATE ]; then
-  rm -rf ~/.local/share/omarchy
-  mkdir -p ~/.local/share/omarchy
-  ln -s /usr/share/ohmydebn-themes ~/.local/share/omarchy/themes
+  # Cleared only when it's empty or already OhMyDebn's own layout (just the
+  # themes link): anything else there is the user's, such as an Omarchy
+  # checkout or themes of their own, and a new install used to delete it.
+  OMARCHY_SHARE_CONTENTS=$(ls -A ~/.local/share/omarchy 2>/dev/null || true)
+  if [ -z "$OMARCHY_SHARE_CONTENTS" ] ||
+    { [ "$OMARCHY_SHARE_CONTENTS" = themes ] && [ -L ~/.local/share/omarchy/themes ]; }; then
+    rm -rf ~/.local/share/omarchy
+    mkdir -p ~/.local/share/omarchy
+    ln -s /usr/share/ohmydebn-themes ~/.local/share/omarchy/themes
+  else
+    echo "Leaving ~/.local/share/omarchy as it is. Aether lists OhMyDebn's stock themes"
+    echo "once ~/.local/share/omarchy/themes links to /usr/share/ohmydebn-themes."
+  fi
   touch $OMARCHY_THEME_SYMLINK_STATE
 fi
 

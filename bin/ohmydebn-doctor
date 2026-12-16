@@ -628,7 +628,11 @@ fi
 # --------------------------------------------------------------------- AI
 section "AI tools"
 SKILL_SRC="/usr/share/ohmydebn/config/ohmydebn-skill"
-for d in .claude/skills .gemini/antigravity/global_skills .agents/skills; do
+# Antigravity's link only once its own install made ~/.gemini/antigravity
+# (see install/config/ohmydebn-ai-skill.sh).
+SKILL_LINK_DIRS=(.claude/skills .agents/skills)
+[ -d "$HOME/.gemini/antigravity" ] && SKILL_LINK_DIRS+=(.gemini/antigravity/global_skills)
+for d in "${SKILL_LINK_DIRS[@]}"; do
   if [ "$(readlink "$HOME/$d/ohmydebn" 2>/dev/null)" = "$SKILL_SRC" ]; then ok "skill link ~/$d/ohmydebn"; else fail "skill link ~/$d/ohmydebn" "missing or not -> $SKILL_SRC"; fi
 done
 DEFAULT_AI=$(cat "$CONFIG/current/default-ai" 2>/dev/null || echo "unset - opencode")

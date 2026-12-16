@@ -56,6 +56,14 @@ ICON_DIR="$HOME/.local/share/applications/icons"
 DESKTOP_FILE="$HOME/.local/share/applications/$APP_NAME.desktop"
 ICON_PATH="$ICON_DIR/$APP_NAME.png"
 
+# Replace only a launcher of this kind (updating it), never one of anything
+# else's: a web app named Alacritty used to overwrite OhMyDebn's own
+# Alacritty.desktop, and its icon. The same test ohmydebn-webapp-remove uses.
+if [[ -e "$DESKTOP_FILE" ]] && ! grep -q '^Exec=.*ohmydebn-launch-webapp' "$DESKTOP_FILE"; then
+  echo "Error: A launcher named \"$APP_NAME\" already exists and isn't a web app. Choose another name." >&2
+  exit 1
+fi
+
 mkdir -p "$ICON_DIR"
 
 # -f: an error page (a 404, say) is a failure, not an icon.

@@ -1,0 +1,39 @@
+#!/bin/bash
+#
+# Turns off VS Code's telemetry (usage data, errors and crash reports to
+# Microsoft; telemetry.telemetryLevel is "all" by default), once per user,
+# with "telemetry.telemetryLevel": "off" in its user settings.json. Any
+# telemetry.telemetryLevel already there is the user's and is kept, and the
+# marker makes this once, so a user who sets it back in VS Code's Settings
+# keeps that. GitHub Copilot's own telemetry follows the user's GitHub
+# account settings, which nothing here reaches.
+#
+# settings.json is JSONC (comments allowed), so jq can't edit it: the key
+# goes in right after the first `{`, as ohmydebn-theme-set-vscode puts its
+# own. Run by ohmydebn-code-install and, for installs from before this, by
+# install/config/vscode.sh. Does nothing unless VS Code is installed.
+
+set -euo pipefail
+
+CODE_BIN=/usr/bin/code
+SETTINGS="$HOME/.config/Code/User/settings.json"
+STATE=~/.local/state/ohmydebn-config/vscode-telemetry-off
+
+[[ -f "$STATE" ]] && exit 0
+[[ -x "$CODE_BIN" ]] || exit 0
+
+mkdir -p "$(dirname "$SETTINGS")"
+if [[ ! -f "$SETTINGS" ]]; then
+  printf '{\n  "telemetry.telemetryLevel": "off"\n}\n' >"$SETTINGS"
+elif ! grep -q '"telemetry\.telemetryLevel"' "$SETTINGS"; then
+  # A trailing comma only when the object has other content: `{ "a": 1, }`
+  # with nothing after the comma would be invalid.
+  if [[ "$(tr -d '[:space:]' <"$SETTINGS")" == '{}' ]]; then
+    sed -i --follow-symlinks -E '0,/\{/{s/\{/{\ "telemetry.telemetryLevel": "off"/}' "$SETTINGS"
+  else
+    sed -i --follow-symlinks -E '0,/\{/{s/\{/{\ "telemetry.telemetryLevel": "off",/}' "$SETTINGS"
+  fi
+fi
+
+mkdir -p "$(dirname "$STATE")"
+touch "$STATE"

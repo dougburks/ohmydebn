@@ -1,0 +1,46 @@
+#!/bin/bash
+#
+# Exits 0 when the user has chosen T3 Code's telemetry setting themselves,
+# 1 when OhMyDebn should turn it off. T3 Code's launcher (from the
+# ohmydebn-t3code package) sets T3CODE_TELEMETRY_ENABLED=false unless this
+# says the user chose.
+#
+# A choice is T3CODE_TELEMETRY_ENABLED already in the environment, or set in
+# the startup files of the user's login shell. T3 Code's own docs say to set
+# it there: the app runs that shell (`$SHELL -ilc`) to read it, but only
+# when the variable isn't already set, so the launcher must leave it unset
+# for the user's setting to count. A variable set at login doesn't reach
+# every desktop session (GDM starts a Wayland session without
+# ~/.xsessionrc or ~/.profile), so the shell's files are what's reliable.
+
+set -euo pipefail
+
+[[ -n "${T3CODE_TELEMETRY_ENABLED+set}" ]] && exit 0
+
+# T3 Code tries $SHELL first, then the account's login shell.
+SHELL_PATH="${SHELL:-}"
+if [[ -z "$SHELL_PATH" ]]; then
+  SHELL_PATH=$(getent passwd "$(id -un)" | cut -d: -f7)
+fi
+
+# What an interactive login shell (`-il`) of that kind reads.
+case "${SHELL_PATH##*/}" in
+  zsh)
+    ZDOT="${ZDOTDIR:-$HOME}"
+    FILES=("$ZDOT/.zshenv" "$ZDOT/.zprofile" "$ZDOT/.zshrc" "$ZDOT/.zlogin")
+    ;;
+  bash)
+    FILES=("$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile" "$HOME/.bashrc")
+    ;;
+  *)
+    FILES=("$HOME/.profile")
+    ;;
+esac
+
+for FILE in "${FILES[@]}"; do
+  # Anywhere on a line that isn't a comment.
+  if [[ -r "$FILE" ]] && grep -qE '^[^#]*T3CODE_TELEMETRY_ENABLED' "$FILE"; then
+    exit 0
+  fi
+done
+exit 1

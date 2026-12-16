@@ -1,10 +1,11 @@
 #!/bin/bash
 #
-# Unit tests for bin/ohmydebn-brave-origin-analytics-off and
-# bin/ohmydebn-vscode-telemetry-off, which turn off Brave Origin's product
-# analytics and usage ping (in its profile's Local State) and VS Code's
-# telemetry (in its JSONC settings.json), once per user, keeping anything
-# the user set. Runs on a scratch home with VS Code's path pointed at a
+# Unit tests for bin/ohmydebn-brave-analytics-off and
+# bin/ohmydebn-vscode-telemetry-off, which turn off Brave's product
+# analytics and usage ping (in Brave Origin's and Brave Browser's Local
+# State) and VS Code's telemetry (in its JSONC settings.json), once per
+# user and profile, keeping anything the user set, and the two Brave
+# launchers, which run the Brave one before their browser starts. Runs on a scratch home with VS Code's path pointed at a
 # stand-in, so nothing here touches the real profile or settings.
 
 set -uo pipefail
@@ -12,7 +13,7 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-echo "=== bin/ohmydebn-brave-origin-analytics-off / ohmydebn-vscode-telemetry-off ==="
+echo "=== bin/ohmydebn-brave-analytics-off / ohmydebn-vscode-telemetry-off / Brave launchers ==="
 
 setup() {
   mock_init
@@ -20,6 +21,8 @@ setup() {
   mkdir -p "$H"
   PROFILE="$H/.config/BraveSoftware/Brave-Origin"
   LS="$PROFILE/Local State"
+  BPROFILE="$H/.config/BraveSoftware/Brave-Browser"
+  BLS="$BPROFILE/Local State"
   SETTINGS="$H/.config/Code/User/settings.json"
   printf '#!/bin/bash\n' >"$MOCK_DIR/code"
   chmod +x "$MOCK_DIR/code"
@@ -27,7 +30,7 @@ setup() {
 }
 
 brave() {
-  HOME="$H" PATH="$(mock_path)" bash "$REPO_ROOT/bin/ohmydebn-brave-origin-analytics-off" </dev/null >/dev/null 2>&1
+  HOME="$H" PATH="$(mock_path)" bash "$REPO_ROOT/bin/ohmydebn-brave-analytics-off" </dev/null >/dev/null 2>&1
   STATUS=$?
 }
 vscode() {
@@ -98,6 +101,47 @@ BEFORE=$(jq -S . "$LS")
 brave
 assert_eq "brave, seeded profile: unchanged" "$BEFORE" "$(jq -S . "$LS")"
 mock_cleanup
+
+# --- Brave Browser: its own profile and marker, independent of Origin's ---
+setup
+mkdir -p "$PROFILE" "$BPROFILE"
+echo '{}' >"$LS"
+echo '{"brave":{"stats":{"reporting_enabled":true}}}' >"$BLS"
+ln -s "myhost-1234" "$PROFILE/SingletonLock"
+brave
+assert_eq "brave browser: P3A off" "false" "$(jq -r .brave.p3a.enabled "$BLS")"
+assert_eq "brave browser: the user's usage-ping choice kept" "true" "$(jq -r .brave.stats.reporting_enabled "$BLS")"
+assert_eq "brave browser: its own marker" "yes" "$(exists "$H/.local/state/ohmydebn-config/brave-browser-analytics-off")"
+assert_eq "brave browser done, Origin open: Origin untouched" "{}" "$(cat "$LS")"
+assert_eq "brave browser done, Origin open: no Origin marker" "no" "$(exists "$H/.local/state/ohmydebn-config/brave-origin-analytics-off")"
+mock_cleanup
+
+# --- the shipped Brave Browser seed has both off too ---
+setup
+mkdir -p "$BPROFILE"
+cp "$REPO_ROOT/config/BraveSoftware/Brave-Browser/Local State" "$BLS"
+BEFORE=$(jq -S . "$BLS")
+brave
+assert_eq "brave browser, seeded profile: unchanged" "$BEFORE" "$(jq -S . "$BLS")"
+mock_cleanup
+
+# --- the launchers: the helper first, then the browser ---
+for spec in "ohmydebn-brave-origin brave-origin" "ohmydebn-brave-browser brave-browser"; do
+  read -r launcher package <<<"$spec"
+  setup
+  mock_bin dpkg <<'EOF2'
+#!/bin/bash
+exit 0
+EOF2
+  printf '#!/bin/bash\nmock_log "analytics-off"\n' | mock_bin ohmydebn-brave-analytics-off
+  printf '#!/bin/bash\nmock_log "%s $*"\n' "$package" | mock_bin "$package"
+  sed -e "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g" -e "s#/usr/bin/$package#$MOCK_BIN/$package#g" \
+    "$REPO_ROOT/bin/$launcher" >"$MOCK_DIR/launcher"
+  HOME="$H" PATH="$(mock_path)" bash "$MOCK_DIR/launcher" </dev/null >/dev/null 2>&1
+  assert_eq "$launcher: turns analytics off, then starts the browser" "analytics-off" "$(head -1 "$MOCK_CALLS")"
+  assert_contains "$launcher: starts the browser" "$(cat "$MOCK_CALLS")" "$package"
+  mock_cleanup
+done
 
 # --- VS Code: no settings.json yet ---
 setup

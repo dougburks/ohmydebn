@@ -1,0 +1,52 @@
+#!/bin/bash
+#
+# Turns off Brave's product analytics (P3A) and its daily usage ping, both
+# on by default, once per user and per browser: Brave Origin and Brave
+# Browser, each for a profile from before OhMyDebn's first-run seed did the
+# same (see ohmydebn-brave-origin-install and ohmydebn-brave-browser-install).
+# Both settings live in the profile's Local State, which Brave rewrites
+# while it runs, so a profile is only changed while its browser is closed
+# (its SingletonLock is gone); an open one is tried again next time. A
+# setting already in Local State is the user's and is kept, and each
+# profile's marker makes this once, so a user who turns either back on in
+# brave://settings/privacy keeps it. Run by install/config/brave.sh at every
+# update and by the two browsers' launchers, which run it while their own
+# browser is closed.
+
+set -euo pipefail
+
+STATE_DIR=~/.local/state/ohmydebn-config
+
+if ! command -v jq >/dev/null 2>&1; then
+  echo "ohmydebn-brave-analytics-off: jq is required, leaving Brave's analytics as they are" >&2
+  exit 0
+fi
+
+# Each one only where the user hasn't set it.
+FILTER='
+  (if (.brave.p3a | type) == "object" and (.brave.p3a | has("enabled")) then . else .brave.p3a.enabled = false end)
+  | (if (.brave.stats | type) == "object" and (.brave.stats | has("reporting_enabled")) then . else .brave.stats.reporting_enabled = false end)'
+
+# analytics_off <profile dir> <marker name>
+analytics_off() {
+  local profile="$1" state="$STATE_DIR/$2" local_state="$1/Local State" tmp
+  [[ -f "$state" ]] && return 0
+  # No profile yet: the seed covers it when one is made.
+  [[ -f "$local_state" ]] || return 0
+  # Open: Brave would write its own copy over this one when it quits.
+  [[ -L "$profile/SingletonLock" ]] && return 0
+  # Local State Brave can't parse would be its own problem, so anything jq
+  # can't read is left alone.
+  tmp=$(mktemp "$local_state.XXXXXX")
+  if jq "$FILTER" "$local_state" >"$tmp" 2>/dev/null; then
+    chmod --reference="$local_state" "$tmp"
+    mv -f "$tmp" "$local_state"
+  else
+    rm -f "$tmp"
+  fi
+  mkdir -p "$STATE_DIR"
+  touch "$state"
+}
+
+analytics_off ~/.config/BraveSoftware/Brave-Origin brave-origin-analytics-off
+analytics_off ~/.config/BraveSoftware/Brave-Browser brave-browser-analytics-off

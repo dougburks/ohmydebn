@@ -85,7 +85,7 @@ fi
 #     brave.p3a.enabled and brave.stats.reporting_enabled: false - Brave's
 #       product analytics and its daily usage ping, both on by default,
 #       start off, as OhMyDebn's AI tools' usage data does. Profiles from
-#       before this get the same once from ohmydebn-brave-origin-analytics-off.
+#       before this get the same once from ohmydebn-brave-analytics-off.
 #       Both can be turned back on in brave://settings/privacy.
 if dpkg -s "brave-origin" >/dev/null 2>&1 && [ ! -d ~/.config/BraveSoftware/Brave-Origin ]; then
   mkdir -p ~/.config/BraveSoftware

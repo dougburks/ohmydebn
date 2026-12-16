@@ -3,7 +3,7 @@
 source $OHMYDEBN_INSTALL/config/ai-default.sh
 source $OHMYDEBN_INSTALL/config/alacritty.sh
 source $OHMYDEBN_INSTALL/config/bat.sh
-source $OHMYDEBN_INSTALL/config/brave-origin.sh
+source $OHMYDEBN_INSTALL/config/brave.sh
 source $OHMYDEBN_INSTALL/config/btop.sh
 source $OHMYDEBN_INSTALL/config/cava.sh
 source $OHMYDEBN_INSTALL/config/chromium.sh

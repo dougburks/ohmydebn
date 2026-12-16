@@ -12,4 +12,8 @@ if ! dpkg -s "ohmydebn-pi-coding-agent" >/dev/null 2>&1; then
   /usr/share/ohmydebn/bin/ohmydebn-pi-install
 fi
 
+# apt updates the packaged Pi, so its startup check for new versions only
+# tells the user to run `pi update`, which can't update this copy and
+# fails.
+export PI_SKIP_VERSION_CHECK=1
 exec /usr/lib/ohmydebn-pi-coding-agent/pi "$@"

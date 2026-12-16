@@ -819,6 +819,61 @@ else
 fi
 
 echo
+echo "-- every AI tool's own update check is accounted for --"
+# apt updates every AI tool, so each one's self-updater and startup check
+# for new versions must be off (see "Adding an AI tool" in AGENTS.md):
+# Pi and Oh My Pi told users to run an update command that failed, or
+# installed a second omp outside apt. Every name ohmydebn-ai-set-default
+# accepts needs an entry, so a new tool can't arrive without that decision.
+# An entry is "file:regex" pairs (separated by ;), each of which must match,
+# for a switch set in this repo; or "elsewhere: <why>" for a tool whose
+# switch lives in its ohmydebn-package-build script, or that comes from its
+# vendor's own apt repository and updates through apt anyway.
+declare -A AI_UPDATE_SWITCH=(
+  [opencode]="bin/ohmydebn-opencode-install:\.autoupdate = false"
+  [opencode-desktop]="elsewhere: build-package-opencode-desktop.sh drops the updater's package-type"
+  [claude-code]="elsewhere: Anthropic's apt repository"
+  [claude-desktop]="elsewhere: Anthropic's apt repository"
+  [chatgpt]="elsewhere: OpenAI's apt repository"
+  [codex]="elsewhere: codex-config.toml in ohmydebn-package-build sets check_for_update_on_startup"
+  [grok]="bin/ohmydebn-grok-cli:^export GROK_DISABLE_AUTOUPDATER=1;bin/ohmydebn-grok-run:export GROK_DISABLE_AUTOUPDATER=1"
+  [crush]="elsewhere: no switch; build-package-crush.sh says why its notice is harmless"
+  [omp]="bin/ohmydebn-omp-install:ohmydebn-omp-updates-off;install/config/omp.sh:ohmydebn-omp-updates-off;install/config/all.sh:config/omp\.sh"
+  [pi]="bin/ohmydebn-pi-cli:^export PI_SKIP_VERSION_CHECK=1;bin/ohmydebn-pi-run:export PI_SKIP_VERSION_CHECK=1"
+  [t3code]="elsewhere: build-package-ohmydebn-t3code.sh unpacks the AppImage, whose updater only runs inside one"
+  [herdr]="bin/ohmydebn-herdr-install:ohmydebn-herdr-config;install/config/herdr.sh:ohmydebn-herdr-config"
+  [herdr-app]="elsewhere: build-package-herdr-app.sh builds without HERDR_APP_RELEASE"
+  [vscode]="elsewhere: Microsoft's .deb, which adds Microsoft's apt repository"
+)
+CHECKED=0
+for name in "${AI_VALID_NAMES[@]}"; do
+  CHECKED=$((CHECKED + 1))
+  entry="${AI_UPDATE_SWITCH[$name]:-}"
+  if [[ -z "$entry" ]]; then
+    echo "  FAIL - $name has no AI_UPDATE_SWITCH entry: decide how its own update check is turned off"
+    FAIL=$((FAIL + 1))
+    continue
+  fi
+  [[ "$entry" == elsewhere:* ]] && continue
+  IFS=';' read -ra pairs <<<"$entry"
+  for pair in "${pairs[@]}"; do
+    file="${pair%%:*}"
+    regex="${pair#*:}"
+    if ! grep -qE "$regex" "$REPO_ROOT/$file" 2>/dev/null; then
+      echo "  FAIL - $name: $file no longer matches /$regex/ (its update check would come back)"
+      FAIL=$((FAIL + 1))
+    fi
+  done
+done
+for name in "${!AI_UPDATE_SWITCH[@]}"; do
+  if ! printf '%s\n' "${AI_VALID_NAMES[@]}" | grep -qxF "$name"; then
+    echo "  FAIL - AI_UPDATE_SWITCH has $name, which ohmydebn-ai-set-default doesn't accept"
+    FAIL=$((FAIL + 1))
+  fi
+done
+echo "  checked $CHECKED AI tools"
+
+echo
 echo "-- local-share.sh and theme-carousel agree on the legacy aether desktop filenames --"
 # Both remove the same stale per-user desktop files (see either one's own
 # comment for why) - install/cleanup/local-share.sh sweeps them once per

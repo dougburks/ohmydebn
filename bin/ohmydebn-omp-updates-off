@@ -1,0 +1,26 @@
+#!/bin/bash
+#
+# Turns off Oh My Pi's own update check and auto-update, once per user.
+# apt updates the packaged omp, which is only at
+# /usr/lib/ohmydebn-oh-my-pi/omp, not on PATH. So `omp update` (which the
+# startup check tells the user to run, and auto-update runs by itself) can't
+# find this copy: it fails, or, where bun is installed, installs a second omp
+# with `bun install -g` into ~/.bun, outside apt. Run by ohmydebn-omp-install
+# and, for installs from before this, by install/config/omp.sh. The marker
+# makes it once: a user who turns either setting back on keeps it.
+
+set -euo pipefail
+
+OMP_BIN=/usr/lib/ohmydebn-oh-my-pi/omp
+STATE=~/.local/state/ohmydebn-config/omp-updates-off
+
+[[ -f "$STATE" ]] && exit 0
+# Not installed: nothing to configure yet. The installer runs this again.
+[[ -x "$OMP_BIN" ]] || exit 0
+
+# A failure leaves no marker, so the next update tries again.
+"$OMP_BIN" config set startup.checkUpdate false >/dev/null
+"$OMP_BIN" config set update.auto false >/dev/null
+
+mkdir -p ~/.local/state/ohmydebn-config
+touch "$STATE"

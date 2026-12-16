@@ -10,8 +10,8 @@
 # setting already in Local State is the user's and is kept, and each
 # profile's marker makes this once, so a user who turns either back on in
 # brave://settings/privacy keeps it. Run by install/config/brave.sh at every
-# update and by the two browsers' launchers, which run it while their own
-# browser is closed.
+# update, and before a browser starts by the two browsers' launchers and by
+# ohmydebn-browser (Super+B), which run it while that browser is closed.
 
 set -euo pipefail
 

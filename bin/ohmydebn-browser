@@ -114,6 +114,13 @@ find_desktop_file() {
   return 1
 }
 
+# Brave's analytics off for a Brave Origin or Brave Browser profile from
+# before OhMyDebn's seed did that, while that browser is closed (see
+# ohmydebn-brave-analytics-off). Super+B is how most people open it, and
+# this launches the browser's own binary rather than its OhMyDebn
+# launcher. Quick once done, and nothing for any other browser.
+/usr/share/ohmydebn/bin/ohmydebn-brave-analytics-off >/dev/null 2>&1 || true
+
 if command -v xdg-settings >/dev/null 2>&1; then
   browser_desktop_id=$(xdg-settings get default-web-browser 2>/dev/null)
   if [[ -n "$browser_desktop_id" ]] && desktop_file=$(find_desktop_file "$browser_desktop_id"); then

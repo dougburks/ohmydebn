@@ -20,6 +20,14 @@ echo "=== bin/ohmydebn-browser ==="
 
 mock_init
 
+# The script calls OhMyDebn's Brave helper by absolute path; run a copy
+# pointed at a stub, so nothing here touches the real Brave profiles. The
+# stub logs to its own file, leaving MOCK_CALLS to the browser launch.
+sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g" "$BROWSER_SCRIPT" >"$MOCK_DIR/ohmydebn-browser"
+BROWSER_SCRIPT="$MOCK_DIR/ohmydebn-browser"
+printf '#!%s\necho ran >>"%s/brave-analytics-off"\n' "$BASH_BIN" "$MOCK_DIR" >"$MOCK_BIN/ohmydebn-brave-analytics-off"
+chmod +x "$MOCK_BIN/ohmydebn-brave-analytics-off"
+
 # A fake XDG data dir for .desktop files, pointed at via XDG_DATA_HOME
 # below; XDG_DATA_DIRS is aimed at an empty dir so the real system's
 # /usr/share/applications can't leak into the lookup.
@@ -66,6 +74,8 @@ assert_eq "default browser path: exits 0" "0" "$status"
 assert_eq "default browser path: execs Exec binary, args kept, %U stripped" "mockbrowser --new-window" "$(cat "$MOCK_CALLS")"
 assert_not_contains "default browser path: main Exec used, not a Desktop Action's" "$(cat "$MOCK_CALLS")" "--private"
 assert_not_contains "default browser path: does not fall back to x-www-browser" "$(cat "$MOCK_CALLS")" "x-www-browser"
+assert_contains "default browser path: Brave's analytics helper runs first (Super+B bypasses Brave's launchers)" \
+  "$(cat "$MOCK_DIR/brave-analytics-off" 2>/dev/null)" "ran"
 
 # --- flatpak-style Exec line: file-forwarding @@u %u @@ markers all stripped ---
 cat >"$MOCK_DATA/applications/mockbrowser.desktop" <<'EOF'

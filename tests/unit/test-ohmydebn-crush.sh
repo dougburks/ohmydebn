@@ -163,6 +163,20 @@ metrics_run
 assert_eq "metrics-off, the user's own setting: kept" "false" "$(jq -r .options.disable_metrics "$CONFIG")"
 mock_cleanup
 
+# A crush.json linked from a dotfiles repo stays a link, and the repo's
+# file gets the setting.
+metrics_setup
+mkdir -p "$(dirname "$CONFIG")" "$MOCK_DIR/dotfiles"
+echo '{"options":{}}' >"$MOCK_DIR/dotfiles/crush.json"
+chmod 644 "$MOCK_DIR/dotfiles/crush.json"
+ln -s "$MOCK_DIR/dotfiles/crush.json" "$CONFIG"
+metrics_run
+assert_eq "metrics-off, symlinked config: still a link" "yes" "$([[ -L "$CONFIG" ]] && echo yes || echo no)"
+assert_eq "metrics-off, symlinked config: the linked file has the setting" "true" \
+  "$(jq -r .options.disable_metrics "$MOCK_DIR/dotfiles/crush.json")"
+assert_eq "metrics-off, symlinked config: keeps its mode" "644" "$(stat -c %a "$MOCK_DIR/dotfiles/crush.json")"
+mock_cleanup
+
 metrics_setup
 mkdir -p "$(dirname "$CONFIG")"
 printf '{\n  // mine\n  "options": {}\n}\n' >"$CONFIG"

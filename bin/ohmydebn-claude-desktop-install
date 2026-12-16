@@ -16,6 +16,16 @@ if [ "${1:-}" = "--skip-prompt" ]; then
 fi
 
 if ! dpkg -s "claude-desktop" >/dev/null 2>&1; then
+  # Before asking anything: there's no point confirming an install that
+  # can't happen here.
+  case "$(dpkg --print-architecture)" in
+  amd64 | arm64) ;;
+  *)
+    echo "Claude Desktop is only available for x86_64 and arm64."
+    exit 1
+    ;;
+  esac
+
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Claude Desktop is not currently installed."
@@ -26,14 +36,6 @@ if ! dpkg -s "claude-desktop" >/dev/null 2>&1; then
     echo "Press Enter to continue or Ctrl-C to cancel."
     read -r
   fi
-
-  case "$(dpkg --print-architecture)" in
-  amd64 | arm64) ;;
-  *)
-    echo "Claude Desktop is only available for x86_64 and arm64."
-    exit 1
-    ;;
-  esac
 
   # The key is checked against Anthropic's published fingerprint before apt
   # trusts it, so a key swapped on the way (or on the download server) is

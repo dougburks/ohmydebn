@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# Fails when a setting can't be saved (no session bus, a missing key), so
+# callers' "failed" warnings can fire instead of a false "now enabled".
+set -euo pipefail
+
 /usr/share/ohmydebn/bin/ohmydebn-headline "Enabling screen magnifier"
 
 gsettings set org.cinnamon.desktop.a11y.applications screen-magnifier-enabled true

@@ -26,4 +26,8 @@ fi
 
 mkdir -p "$HOME/.config/ohmydebn/current"
 ln -nsf "$BACKGROUND" "$HOME/.config/ohmydebn/current/background"
-gsettings set org.cinnamon.desktop.background picture-uri "file://$BACKGROUND"
+# A percent-encoded file URI: a background of the user's own named with a
+# space, `#` or `%` would otherwise give one Cinnamon can't load.
+# install/finalization/background-renamed.sh builds the same to compare.
+URI=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).as_uri())' "$BACKGROUND")
+gsettings set org.cinnamon.desktop.background picture-uri "$URI"

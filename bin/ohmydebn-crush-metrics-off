@@ -32,11 +32,12 @@ if [[ ! -f "$CRUSH_CONFIG" ]]; then
   jq -n '{options: {disable_metrics: true}}' >"$CRUSH_CONFIG"
 elif ! jq -e '.options | has("disable_metrics")' "$CRUSH_CONFIG" >/dev/null 2>&1; then
   TMP=$(mktemp "$CRUSH_CONFIG.XXXXXX")
+  # Written in place, not renamed over: a crush.json linked from a dotfiles
+  # repo stays a link, and keeps its mode (as ohmydebn-herdr-config does).
   if jq '.options.disable_metrics = true' "$CRUSH_CONFIG" >"$TMP" 2>/dev/null; then
-    mv -f "$TMP" "$CRUSH_CONFIG"
-  else
-    rm -f "$TMP"
+    cat "$TMP" >"$CRUSH_CONFIG"
   fi
+  rm -f "$TMP"
 fi
 
 mkdir -p "$(dirname "$STATE")"

@@ -26,7 +26,13 @@ for ARG in "$@"; do
 done
 
 if [ "$SKIP_PROMPT" = false ] && [ "$LIST_ONLY" = false ]; then
-  echo "Continuing will remove all optional packages."
+  # Name what goes before asking: it's a large removal (distro apps, and
+  # every AI tool, VPN and browser installed from the menu).
+  LIST_ARGS=(--list)
+  [ "$DISTRO_ONLY" = true ] && LIST_ARGS+=(--distro-apps-only)
+  echo "Continuing will remove these optional packages:"
+  echo
+  /usr/share/ohmydebn/bin/ohmydebn-pkg-remove-all-optional "${LIST_ARGS[@]}" | sed 's/^/  /' || true
   echo
   echo "Press Enter to continue or Ctrl-C to cancel."
   read -r

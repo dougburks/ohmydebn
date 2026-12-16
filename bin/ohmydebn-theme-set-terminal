@@ -9,9 +9,9 @@
 set -e
 
 ALACRITTY_CONFIG_DIR=~/.config/alacritty
-mkdir -p $ALACRITTY_CONFIG_DIR
-ALACRITTY_CONFIG=$ALACRITTY_CONFIG_DIR/alacritty.toml
-touch $ALACRITTY_CONFIG
+mkdir -p "$ALACRITTY_CONFIG_DIR"
+ALACRITTY_CONFIG="$ALACRITTY_CONFIG_DIR/alacritty.toml"
+touch "$ALACRITTY_CONFIG"
 
 # Determine light or dark mode. Prefer the caller-supplied value (which
 # already accounts for Omarchy 4+ themes' `mode` key in colors.toml); fall

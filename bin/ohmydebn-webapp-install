@@ -95,5 +95,5 @@ EOF
 chmod +x "$DESKTOP_FILE"
 
 if [ "$#" -ne 3 ]; then
-  echo -e "You can now find $APP_NAME using the app launcher (SUPER + R)\n"
+  echo -e "You can now find $APP_NAME using the app launcher (Super + R)\n"
 fi

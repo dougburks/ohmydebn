@@ -31,7 +31,7 @@ Run the whole suite with `tests/run.sh` (`--skip-apt-checks` skips the read-only
 - `tests/consistency.sh` - about 40 cross-file checks: menu case arms match their items, the menu search index matches the menu tree, no duplicate packages or keybindings, every third-party apt repo is pinned, every `-install` script runs `apt update` first, every AI installer asks the default question with its own name, tile rules match launcher titles, and more. Read the failing check's comment; it explains the bug it guards against.
 - `tests/unit/test-*.sh` - mocked unit tests built on `tests/lib/test-helpers.sh` (`mock_init`, `mock_bin`, `mock_log`, `assert_eq`, `assert_contains`...).
 - `tests/apt-checks.sh` - read-only checks that every package OhMyDebn names exists.
-- `tests/distro-checks.py` - asks each supported distro's own archives (with its pins, architecture and Recommends setting) whether the `ohmydebn` package, the optional packages and every installer's packages install on top of that distro's desktop. It simulates with a private apt root, so it touches nothing, but it downloads every distro's package lists, so it isn't part of `run.sh`: run it before a release. A distro or installer it can't account for fails; a failure already written up goes in its `KNOWN` list.
+- `tests/distro-checks.py` - asks each supported distro's own archives (with its pins, architecture and Recommends setting; Zorin OS through Ubuntu 24.04's, since Zorin's own repos publish empty package lists) whether the `ohmydebn` package, the optional packages and every installer's packages install on top of that distro's desktop. It simulates with a private apt root, so it touches nothing, but it downloads every distro's package lists, so it isn't part of `run.sh`: run it before a release. A distro or installer it can't account for fails; a failure already written up goes in its `KNOWN` list.
 
 Unit test rules:
 
@@ -76,7 +76,7 @@ Usage data starts off. An app that sends its maker analytics, usage metrics or c
 - Each item needs a matching `case` arm, and each arm a matching item.
 - A list built at runtime (such as Setup > Defaults > Agent, which shows what's installed) must live in a function not named `show_*_menu`, and must branch with `if`/`elif`, not `case`.
 - Keep labels short. The longest are about 40 characters including the icon, and longer ones don't fit.
-- Privileged actions run in a terminal via `present_terminal "Title" "command"`.
+- Privileged actions run in a terminal: `present_terminal "Title" "command"` for a one-shot command, or `terminal` for a full-screen interactive one such as the package picker (Install > Package, Remove > Package).
 
 ## Windows and tiling
 

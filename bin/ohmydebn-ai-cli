@@ -11,8 +11,10 @@
 # Desktop and OpenCode Desktop are GUIs too, but they have no "open this
 # directory" argument, so they just open.
 #
-# Same default-lookup/fallback logic as ohmydebn-ai - see that script's own
-# comment for why an unset or corrupted stored value falls back to opencode.
+# Reads the same stored default as ohmydebn-ai, but an unset or
+# unrecognized one falls back to opencode here, installing it if needed,
+# where ohmydebn-ai falls back to it only when it's installed and offers
+# the list of assistants otherwise.
 
 set -euo pipefail
 

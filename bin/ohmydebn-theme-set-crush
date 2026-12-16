@@ -188,11 +188,12 @@ if [[ "$ACTIVATE" == true && ! -f "$ACTIVATE_STATE" ]]; then
     jq -n --arg name "$THEME_NAME" '{options: {tui: {active_theme: $name}}}' >"$CRUSH_CONFIG"
   elif ! jq -e '.options.tui.active_theme' "$CRUSH_CONFIG" >/dev/null 2>&1; then
     TMP=$(mktemp "$CRUSH_CONFIG.XXXXXX")
+    # Written in place, not renamed over: a crush.json linked from a
+    # dotfiles repo stays a link, and keeps its mode.
     if jq --arg name "$THEME_NAME" '.options.tui.active_theme = $name' "$CRUSH_CONFIG" >"$TMP" 2>/dev/null; then
-      mv -f "$TMP" "$CRUSH_CONFIG"
-    else
-      rm -f "$TMP"
+      cat "$TMP" >"$CRUSH_CONFIG"
     fi
+    rm -f "$TMP"
   fi
   mkdir -p "$(dirname "$ACTIVATE_STATE")"
   touch "$ACTIVATE_STATE"

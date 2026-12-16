@@ -90,6 +90,15 @@ assert_contains "bg set: Cinnamon picture-uri set to the resolved file" "$(cat "
 assert_not_contains "bg set: does not touch the theme" "$(cat "$MOCK_CALLS")" "ohmydebn-theme-set"
 teardown
 
+# --- theme bg set: a file name with a space, # and % gets an encoded URI ---
+setup
+IMG="$SCRATCH_HOME/.config/ohmydebn/themes/aether-sunset/backgrounds/beach #2 100%.jpg"
+mkdir -p "$(dirname "$IMG")" && printf 'jpg' >"$IMG"
+run_shim theme bg set "$IMG"
+assert_contains "bg set, special characters: picture-uri percent-encoded" "$(cat "$MOCK_CALLS")" \
+  "picture-uri file://${SCRATCH_HOME// /%20}/.config/ohmydebn/themes/aether-sunset/backgrounds/beach%20%232%20100%25.jpg"
+teardown
+
 # --- theme bg set with a missing file: refuse, change nothing ---
 setup
 ln -s /somewhere/old.jpg "$SCRATCH_HOME/.config/ohmydebn/current/background"

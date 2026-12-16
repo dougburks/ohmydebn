@@ -88,9 +88,19 @@ for name in "${TERMINAL_AIS[@]}"; do
   setup
   run_console "$name" ""
   assert_eq "$name not installed: only the shell runs (no -cli, no installer)" "ran the shell" "$CALLS"
-  assert_contains "$name not installed: says so" "$OUTPUT" "($name) isn't installed"
+  assert_contains "$name not installed: says so, by its display name" "$OUTPUT" \
+    "($("$REPO_ROOT/bin/ohmydebn-ai-set-default" --display-name "$name")) isn't installed"
   teardown
 done
+
+# Nothing ever chosen (--current then names OpenCode): says that, rather
+# than naming an assistant the user never picked.
+setup
+run_console "" ""
+assert_eq "nothing chosen: only the shell runs" "ran the shell" "$CALLS"
+assert_contains "nothing chosen: says none was chosen" "$OUTPUT" "You haven't chosen a default AI assistant yet"
+assert_not_contains "nothing chosen: doesn't name OpenCode as the user's default" "$OUTPUT" "isn't installed"
+teardown
 
 # Each desktop-app default, installed: a note naming it, and the shell.
 for name in "${DESKTOP_AIS[@]}"; do

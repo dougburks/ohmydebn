@@ -61,7 +61,10 @@ if stock_theme "$THEME_NAME" && [[ -d "$COPIES" ]]; then
       # ohmydebn-theme-bg-set moves the link before picture-uri, which
       # can't be set (or read) without a session, and then it stays.
       PICTURE_URI=$(gsettings get org.cinnamon.desktop.background picture-uri 2>/dev/null) || PICTURE_URI=""
-      if [[ -n "$PICTURE_URI" && "$PICTURE_URI" != *"file://$COPY'"* ]]; then
+      # The URI as ohmydebn-theme-bg-set builds it (percent-encoded), and
+      # the plain form releases before 4.20.0 set.
+      COPY_URI=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).as_uri())' "$COPY")
+      if [[ -n "$PICTURE_URI" && "$PICTURE_URI" != *"$COPY_URI'"* && "$PICTURE_URI" != *"file://$COPY'"* ]]; then
         rm -f "$COPY"
       fi
     fi

@@ -33,6 +33,13 @@ From `:checkhealth` on Neovim 0.12.7 in 4.20.0 testing. None is new in 4.20.0.
 - **Neovim announces its own updates.** `:checkhealth` reports "Nvim 0.13.0 is available" from an upstream release check. Only there, not at startup, but per AGENTS.md (apt updates it) the notice should go if Neovim has a switch for it. Look for one in `vim.health`'s System Info check, and do this with the Neovim 0.13 update (see "Updating Neovim or its plugins" in AGENTS.md).
 - **A harmless luarocks error.** lazy's health check shows a red ERROR for hererocks' `luarocks`, though it also says no plugin needs luarocks. Setting `rocks = { enabled = false }` in `config/nvim/lua/config/lazy.lua` removes it. Check how `build-package-ohmydebn-neovim-plugins.sh` uses that file, and how existing users' copies get the change, before editing it.
 
+## Remove all optional apps: say everything it removes (4.21.0)
+
+Seen in 4.20.0 testing on Raspberry Pi OS. `bin/ohmydebn-pkg-remove-all-optional` lists the apps before asking, but:
+
+- **Its `apt autoremove` removes what the list doesn't name.** After the purge it runs `sudo /usr/bin/apt -y autoremove`, which also took packages that were orphaned before the script ran (Raspberry Pi OS's old `linux-headers-*-rpi` and `linux-kbuild-*`), along with what the purged apps left (yt-dlp and its Python libraries after cliamp). Harmless here, but the confirmation only named the apps. Either say so in the message ("and anything apt no longer needs") or drop the step and leave autoremove to the user. The `-remove` scripts it calls autoremove their own dependencies (Claude Desktop's QEMU) either way.
+- **The list mixes package names and script names.** Purged packages show as package names (`deja-dup`, `ohmydebn-opencode-cli`), dedicated ones as their script name (`pi`, `omp`, `herdr-app`, `opencode-desktop`). Show display names for both, e.g. from `ohmydebn-ai-set-default`'s `display_name` for the AI tools, and check `bin/ohmydebn-power-user-install`, which shows the `--distro-apps-only --list` output in its own prompt.
+
 ## Proposed, not yet agreed: removed-but-not-purged apps
 
 `dpkg -s` returns 0 for a package that was removed but not purged (state `rc`), so an installer that checks it can think an app is still installed. A helper such as `ohmydebn-pkg-installed`, built on `dpkg-query -W -f '${db:Status-Status}'`, would let installers and launchers check for `installed` instead. The `-remove` scripts would keep `dpkg -s`.

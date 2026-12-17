@@ -635,11 +635,17 @@ SKILL_LINK_DIRS=(.claude/skills .agents/skills)
 for d in "${SKILL_LINK_DIRS[@]}"; do
   if [ "$(readlink "$HOME/$d/ohmydebn" 2>/dev/null)" = "$SKILL_SRC" ]; then ok "skill link ~/$d/ohmydebn"; else fail "skill link ~/$d/ohmydebn" "missing or not -> $SKILL_SRC"; fi
 done
-DEFAULT_AI=$(cat "$CONFIG/current/default-ai" 2>/dev/null || echo "unset - opencode")
-case "$DEFAULT_AI" in
-opencode | opencode-desktop | claude-code | claude-desktop | chatgpt | codex | grok | crush | omp | pi | t3code | herdr | herdr-app | vscode | "unset - opencode") ok "default AI is valid ($DEFAULT_AI)" ;;
-*) fail "default AI is valid" "$DEFAULT_AI" ;;
-esac
+# Only a default the user chose can be invalid. With none chosen there's
+# nothing to check here: the Defaults section above already says so, and
+# what an unset default does depends on what's installed (OpenCode if it
+# is, otherwise Super+A offers the list and the a alias prints a hint).
+if [ -f "$CONFIG/current/default-ai" ]; then
+  DEFAULT_AI=$(<"$CONFIG/current/default-ai")
+  case "$DEFAULT_AI" in
+  opencode | opencode-desktop | claude-code | claude-desktop | chatgpt | codex | grok | crush | omp | pi | t3code | herdr | herdr-app | vscode) ok "default AI is valid ($DEFAULT_AI)" ;;
+  *) fail "default AI is valid" "$DEFAULT_AI" ;;
+  esac
+fi
 for w in ohmydebn-ai ohmydebn-ai-cli ohmydebn-opencode-cli ohmydebn-claude-code-cli ohmydebn-codex-cli ohmydebn-grok-cli ohmydebn-crush-cli ohmydebn-omp-cli ohmydebn-pi-cli ohmydebn-herdr-cli; do
   check "wrapper $w executable" test -x "$OHMYDEBN/bin/$w"
 done

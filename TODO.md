@@ -19,6 +19,12 @@ LCOS replaces Xorg with XLibre, and Debian's `xorgxrdp` needs Xorg's `xserver-xo
 - On XLibre, install `xrdp` alone with its Xvnc backend (`tigervnc-standalone-server`), which doesn't depend on the X server's ABI. That needs sesman configuration and a VM test.
 - Or ask LCOS whether they package an `xorgxrdp` built for XLibre.
 
+## VS Code: answer its repository question in advance (4.21.0)
+
+VS Code's `.deb` postinst asks whether to add Microsoft's apt repository (debconf `code/add-microsoft-repo`). Answer No, as happened by accident in 4.20.0 testing, and there's no `/etc/apt/sources.list.d/vscode.sources`: apt never updates VS Code, and `code.pref` pins a repo that isn't there (so the doctor's pin check, which only counts present sources, says nothing). `bin/ohmydebn-code-install` relies on that source for updates (see its comment above the `code.pref` write).
+
+Likely fix: in `ohmydebn-code-install`, before `ohmydebn-apt-install-deb`, preseed `echo "code code/add-microsoft-repo boolean true" | sudo debconf-set-selections`, so the question never comes up. Check the template name in the current `.deb` first (`dpkg-deb -e`, then `templates`), and add a unit test. A machine that already answered No can be repaired with `sudo dpkg-reconfigure code`; consider whether the doctor should flag `code` installed without `vscode.sources`.
+
 ## Proposed, not yet agreed: removed-but-not-purged apps
 
 `dpkg -s` returns 0 for a package that was removed but not purged (state `rc`), so an installer that checks it can think an app is still installed. A helper such as `ohmydebn-pkg-installed`, built on `dpkg-query -W -f '${db:Status-Status}'`, would let installers and launchers check for `installed` instead. The `-remove` scripts would keep `dpkg -s`.

@@ -48,6 +48,14 @@ ICON_DIR="$HOME/.local/share/applications/icons"
 DESKTOP_FILE="$HOME/.local/share/applications/$APP_NAME.desktop"
 ICON_PATH="$ICON_DIR/$APP_NAME.png"
 
+# Replace only a launcher of this kind (updating it), never one of anything
+# else's: a web app named Alacritty used to overwrite OhMyDebn's own
+# Alacritty.desktop, and its icon. The same test ohmydebn-tui-remove uses.
+if [[ -e "$DESKTOP_FILE" ]] && ! grep -q '^Exec=.*ohmydebn-terminal.*-e' "$DESKTOP_FILE"; then
+  echo "Error: A launcher named \"$APP_NAME\" already exists and isn't a TUI. Choose another name." >&2
+  exit 1
+fi
+
 mkdir -p "$ICON_DIR"
 
 # -f: an error page (a 404, say) is a failure, not an icon.
@@ -91,5 +99,5 @@ chmod +x "$DESKTOP_FILE"
 # Only when asked interactively, like ohmydebn-webapp-install: with the
 # details given as arguments (3, or the older 4), the caller is a script.
 if [ "$#" -ne 3 ] && [ "$#" -ne 4 ]; then
-  echo -e "You can now find $APP_NAME using the app launcher (SUPER + R)\n"
+  echo -e "You can now find $APP_NAME using the app launcher (Super + R)\n"
 fi

@@ -31,7 +31,7 @@ Run the whole suite with `tests/run.sh` (`--skip-apt-checks` skips the read-only
 - `tests/consistency.sh` - about 40 cross-file checks: menu case arms match their items, the menu search index matches the menu tree, no duplicate packages or keybindings, every third-party apt repo is pinned, every `-install` script runs `apt update` first, every AI installer asks the default question with its own name, tile rules match launcher titles, and more. Read the failing check's comment; it explains the bug it guards against.
 - `tests/unit/test-*.sh` - mocked unit tests built on `tests/lib/test-helpers.sh` (`mock_init`, `mock_bin`, `mock_log`, `assert_eq`, `assert_contains`...).
 - `tests/apt-checks.sh` - read-only checks that every package OhMyDebn names exists.
-- `tests/distro-checks.py` - asks each supported distro's own archives (with its pins, architecture and Recommends setting) whether the `ohmydebn` package, the optional packages and every installer's packages install on top of that distro's desktop. It simulates with a private apt root, so it touches nothing, but it downloads every distro's package lists, so it isn't part of `run.sh`: run it before a release. A distro or installer it can't account for fails; a failure already written up goes in its `KNOWN` list.
+- `tests/distro-checks.py` - asks each supported distro's own archives (with its pins, architecture and Recommends setting; Zorin OS through Ubuntu 24.04's, since Zorin's own repos publish empty package lists) whether the `ohmydebn` package, the optional packages and every installer's packages install on top of that distro's desktop. It simulates with a private apt root, so it touches nothing, but it downloads every distro's package lists, so it isn't part of `run.sh`: run it before a release. A distro or installer it can't account for fails; a failure already written up goes in its `KNOWN` list.
 
 Unit test rules:
 
@@ -43,6 +43,13 @@ Unit test rules:
 ## What OhMyDebn installs
 
 Every app OhMyDebn offers is a standard Debian package, installed system-wide with apt and updated by apt: from the vendor's own signed apt repository, as a `.deb` the vendor publishes, or built by `ohmydebn-package-build` and served from OhMyDebn's repository. Never a vendor's `curl | bash` install script, a per-user install into `~/.local/bin`, or a binary that updates itself. So before adding an app, check that the vendor has an apt repository or `.deb`, or that its license lets OhMyDebn repackage and redistribute it. If neither, leave the app out rather than download it onto the user's machine some other way. Antigravity's CLI and Task Manager OG were both left out for this.
+
+Usage data starts off. An app that sends its maker analytics, usage metrics or crash reports by default gets them turned off wherever it has a switch, and the user decides from there:
+
+- Set it where the app reads it however it's started: the package's system-wide config (Codex's `/etc/codex/config.toml`), a first-run seed for new profiles plus a one-time edit of existing ones (Brave's `Local State`), a user setting written once under a state marker at install and in an `install/config/` step (Crush, VS Code), or the launchers (Grok, T3 Code). A variable set at login doesn't reach every desktop session (GDM starts a Wayland session without `~/.xsessionrc` or `~/.profile`).
+- Never overrule the user. A one-time write keeps a value already there, and its marker keeps a later change. A launcher first asks a helper whether the user chose, in the environment or the app's own config (`ohmydebn-grok-telemetry-chosen`, `ohmydebn-t3code-telemetry-chosen`), and leaves the setting alone if so. Not an enforced policy (Brave's policies, Claude Code's managed settings): the user couldn't change it back.
+- Say on the app's docs page what's off and how to turn it back on in the app's own way.
+- A switch that costs the user features is a decision for the maintainer, not a default: Claude Code's metrics switch also stops its feature flags, so it was left on.
 
 ## Script conventions
 
@@ -69,7 +76,7 @@ Every app OhMyDebn offers is a standard Debian package, installed system-wide wi
 - Each item needs a matching `case` arm, and each arm a matching item.
 - A list built at runtime (such as Setup > Defaults > Agent, which shows what's installed) must live in a function not named `show_*_menu`, and must branch with `if`/`elif`, not `case`.
 - Keep labels short. The longest are about 40 characters including the icon, and longer ones don't fit.
-- Privileged actions run in a terminal via `present_terminal "Title" "command"`.
+- Privileged actions run in a terminal: `present_terminal "Title" "command"` for a one-shot command, or `terminal` for a full-screen interactive one such as the package picker (Install > Package, Remove > Package).
 
 ## Windows and tiling
 
@@ -81,7 +88,7 @@ A launcher that opens a terminal window passes `--title`, and `config/tile-rules
 
 First check it can be installed the way [What OhMyDebn installs](#what-ohmydebn-installs) requires.
 
-1. If OhMyDebn packages it, a build script in `ohmydebn-package-build`, naming its package and version with `package_version` before it downloads anything (see that repo's README). Turn off the app's self-updater: apt updates it.
+1. If OhMyDebn packages it, a build script in `ohmydebn-package-build`, naming its package and version with `package_version` before it downloads anything (see that repo's README). apt updates it, so turn off everything in the app that updates it or points the user at updating it: its self-updater, any auto-update setting, and its startup check for new versions. A notice to run its own update command is the problem too: that command fails on apt's copy, or installs a second one outside apt (`omp update` did, into `~/.bun`). Use whatever switch the app has: an environment variable its launchers set (Grok, Pi), the package's system-wide config (Codex), a build-time setting (Herdr App), or a user setting written once under a state marker, at install and in an `install/config/` step for existing installs (Oh My Pi, herdr). If it has no switch, say so in the build script and why the check is harmless (Crush). Its usage data starts off too, as [What OhMyDebn installs](#what-ohmydebn-installs) says, with how to turn it back on in its `ai.md` section.
 2. `bin/ohmydebn-<name>`, `-install`, `-remove`, and `-run`/`-cli` for terminal tools. The installer asks `ohmydebn-ai-set-default --ask <name> || true` unless `--skip-prompt`.
 3. Add the name to `ohmydebn-ai-set-default` (the name list, `display_name` and `package_of`), `ohmydebn-ai`, `ohmydebn-ai-cli`, and the doctor's valid-name list.
 4. An Apps > AI item in `bin/ohmydebn-menu`, which only opens the tool.

@@ -434,11 +434,25 @@ assert_not_contains "890M: kernel 6.17 has no TearFree check" "$OUTPUT" "TearFre
 assert_contains "890M: kernel 6.17 still has the dcdebugmask check" "$OUTPUT" "FAIL - Radeon 890M: display power saving off (amdgpu.dcdebugmask)"
 mock_cleanup
 
-# --- no default AI chosen yet: valid, falling back to OpenCode ---
+# --- a chosen default AI is still checked: a known name is ok, anything
+# else fails ---
+build_machine yes
+run_doctor
+assert_contains "chosen default AI: valid" "$OUTPUT" "ok - default AI is valid (opencode)"
+echo nonsense >"$H/.config/ohmydebn/current/default-ai"
+run_doctor
+assert_contains "chosen default AI: an unknown name fails" "$OUTPUT" "FAIL - default AI is valid"
+mock_cleanup
+
+# --- no default AI chosen yet: no validity line (it used to claim the
+# fallback was OpenCode, which holds only when OpenCode is installed), and
+# no failure; the Defaults section says none is chosen ---
 build_machine yes
 rm "$H/.config/ohmydebn/current/default-ai"
 run_doctor
-assert_contains "no default AI: valid, with its fallback" "$OUTPUT" "ok - default AI is valid (unset - opencode)"
+assert_not_contains "no default AI: no claim that it falls back to OpenCode" "$OUTPUT" "unset - opencode"
+assert_not_contains "no default AI: no validity line" "$OUTPUT" "default AI is valid"
+assert_not_contains "no default AI: not a failure" "$OUTPUT" "FAIL - default AI"
 mock_cleanup
 
 # --- a colors.toml with a repeated key (as ohmydebn-theme-set-colors wrote for

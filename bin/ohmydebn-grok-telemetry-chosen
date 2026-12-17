@@ -1,0 +1,34 @@
+#!/bin/bash
+#
+# Exits 0 when the user has chosen Grok Build's telemetry setting
+# themselves, 1 when OhMyDebn should turn it off. Grok's launchers
+# (ohmydebn-grok-cli, ohmydebn-grok-run, and T3 Code's, for the Grok it
+# starts) set GROK_TELEMETRY_ENABLED=false unless this says the user chose.
+#
+# A choice is GROK_TELEMETRY_ENABLED already in the environment, or
+# `telemetry` under `[features]` in Grok's own config.toml, Grok's
+# documented switch. The config file matters most: Grok reads it however it
+# was started, while a variable set at login doesn't reach every desktop
+# session (GDM starts a Wayland session without ~/.xsessionrc or
+# ~/.profile).
+
+set -euo pipefail
+
+[[ -n "${GROK_TELEMETRY_ENABLED+set}" ]] && exit 0
+
+CONFIG="${GROK_HOME:-$HOME/.grok}/config.toml"
+[[ -r "$CONFIG" ]] || exit 1
+
+# A `telemetry = ...` line inside the [features] table, comments aside.
+# Grok also accepts the dotted `features.telemetry = ...` at the top level.
+awk '
+  /^[[:space:]]*\[/ {
+    table = $0
+    sub(/^[[:space:]]*\[[[:space:]]*/, "", table)
+    sub(/[[:space:]]*\].*$/, "", table)
+    next
+  }
+  table == "features" && /^[[:space:]]*telemetry[[:space:]]*=/ { found = 1 }
+  table == "" && /^[[:space:]]*features\.telemetry[[:space:]]*=/ { found = 1 }
+  END { exit !found }
+' "$CONFIG"

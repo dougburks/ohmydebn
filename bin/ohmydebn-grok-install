@@ -33,7 +33,7 @@ if ! dpkg -s "ohmydebn-grok-build" >/dev/null 2>&1; then
   # from the terminal's palette, which ohmydebn-theme-set already keeps in
   # sync. It's still rolling out, so it also needs its feature flag. Only
   # written when Grok has no config yet - never over the user's own.
-  GROK_CONFIG="$HOME/.grok/config.toml"
+  GROK_CONFIG="${GROK_HOME:-$HOME/.grok}/config.toml"
   if [ ! -e "$GROK_CONFIG" ]; then
     mkdir -p "$(dirname "$GROK_CONFIG")"
     printf '[ui]\ntheme = "terminal"\n\n[features]\nterminal_theme = true\n' >"$GROK_CONFIG"

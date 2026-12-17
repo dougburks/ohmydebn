@@ -81,8 +81,12 @@ fi
 #       "send diagnostic reports" question, answered no.
 #     brave.p3a.notice_acknowledged: the tour also acknowledges Brave's
 #       privacy-preserving-analytics notice; without this Brave shows it as
-#       an infobar on the first tab instead. The analytics setting itself
-#       is left at Brave's default (brave://settings/privacy).
+#       an infobar on the first tab instead.
+#     brave.p3a.enabled and brave.stats.reporting_enabled: false - Brave's
+#       product analytics and its daily usage ping, both on by default,
+#       start off, as OhMyDebn's AI tools' usage data does. Profiles from
+#       before this get the same once from ohmydebn-brave-analytics-off.
+#       Both can be turned back on in brave://settings/privacy.
 if dpkg -s "brave-origin" >/dev/null 2>&1 && [ ! -d ~/.config/BraveSoftware/Brave-Origin ]; then
   mkdir -p ~/.config/BraveSoftware
   cp -av /usr/share/ohmydebn/config/BraveSoftware/Brave-Origin ~/.config/BraveSoftware/

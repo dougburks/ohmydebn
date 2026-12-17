@@ -4,7 +4,11 @@
       "free_tier_accepted": true
     },
     "p3a": {
+      "enabled": false,
       "notice_acknowledged": true
+    },
+    "stats": {
+      "reporting_enabled": false
     }
   },
   "user_experience_metrics": {

@@ -36,5 +36,8 @@ NEW_THEME_NAME=${THEMES[$NEXT_INDEX]}
 
 /usr/share/ohmydebn/bin/ohmydebn-theme-set "$NEW_THEME_NAME"
 if command -v notify-send >/dev/null 2>&1; then
-  notify-send -i ohmydebn "Theme changed to $NEW_THEME_NAME" -t 2000
+  # The theme's display name ("Tokyo Night"), as the carousel and the
+  # theme list show it, rather than its folder name.
+  NEW_THEME_LABEL=$(/usr/share/ohmydebn/bin/ohmydebn-theme-current 2>/dev/null) || NEW_THEME_LABEL="$NEW_THEME_NAME"
+  notify-send -i ohmydebn "Theme changed to ${NEW_THEME_LABEL:-$NEW_THEME_NAME}" -t 2000
 fi

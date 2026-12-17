@@ -145,11 +145,15 @@ OLD_THEME_NAME=$(cat "$HOME/.config/ohmydebn/current/theme.name" 2>/dev/null) ||
 # user linked in themselves (one they develop elsewhere, say) was deleted
 # on the next switch and "does not exist" right after.
 THEMES_DIR="$HOME/.config/ohmydebn/themes"
-find "$THEMES_DIR" -mindepth 1 -maxdepth 1 -type l -print0 | while read -r -d '' LINK; do
-  if [[ "$(readlink -- "$LINK")" == /usr/share/ohmydebn-themes/* ]]; then
-    rm -f "$LINK"
-  fi
-done
+# A folder the user deleted (the next update makes it again) has no links
+# to sweep: without this check, find's error failed every theme switch.
+if [[ -d "$THEMES_DIR" ]]; then
+  find "$THEMES_DIR" -mindepth 1 -maxdepth 1 -type l -print0 | while read -r -d '' LINK; do
+    if [[ "$(readlink -- "$LINK")" == /usr/share/ohmydebn-themes/* ]]; then
+      rm -f "$LINK"
+    fi
+  done
+fi
 
 # Now that the old theme config has been cleaned up, proceed with setting new theme
 CURRENT_THEME_PATH="$HOME/.config/ohmydebn/current/theme"

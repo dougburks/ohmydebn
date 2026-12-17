@@ -61,19 +61,27 @@ CALLS=$(cat "$MOCK_CALLS")
 assert_contains "batching: brasero and firefox* purged in one call" "$CALLS" "purge brasero firefox*"
 mock_cleanup
 
-# Scenario 3: default invocation shows the confirmation prompt; --skip-prompt doesn't
+# Scenario 3: default invocation lists what goes, then shows the
+# confirmation prompt; --skip-prompt doesn't. The prompt's list comes from
+# the script calling itself with --list by its absolute path, so this runs
+# a copy pointed at the mock directory, where that copy is too.
 mock_init
 mock_bin dpkg <<'EOF'
 #!/bin/bash
+# Only abiword is installed.
+[[ "$1" == "-l" && "$2" == "abiword" ]] && { echo "ii  abiword  3.0  amd64  word processor"; exit 0; }
 exit 1
 EOF
 mock_bin sudo <<'EOF'
 #!/bin/bash
 exit 0
 EOF
-DEFAULT_OUTPUT=$(PATH="$(mock_path)" bash "$SCRIPT" </dev/null 2>&1)
-SKIP_OUTPUT=$(PATH="$(mock_path)" bash "$SCRIPT" --skip-prompt </dev/null 2>&1)
+sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g" "$SCRIPT" >"$MOCK_BIN/ohmydebn-pkg-remove-all-optional"
+chmod +x "$MOCK_BIN/ohmydebn-pkg-remove-all-optional"
+DEFAULT_OUTPUT=$(PATH="$(mock_path)" bash "$MOCK_BIN/ohmydebn-pkg-remove-all-optional" </dev/null 2>&1)
+SKIP_OUTPUT=$(PATH="$(mock_path)" bash "$MOCK_BIN/ohmydebn-pkg-remove-all-optional" --skip-prompt </dev/null 2>&1)
 assert_contains "default: shows confirmation prompt" "$DEFAULT_OUTPUT" "Press Enter to continue"
+assert_contains "default: names what it will remove before asking" "$DEFAULT_OUTPUT" "  abiword"
 assert_not_contains "--skip-prompt: does not show confirmation prompt" "$SKIP_OUTPUT" "Press Enter to continue"
 mock_cleanup
 

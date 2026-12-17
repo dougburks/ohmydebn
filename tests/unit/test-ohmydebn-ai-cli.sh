@@ -23,6 +23,11 @@ setup_mocks() {
 echo "$cmd \$*" >>"\$MOCK_CALLS"
 EOF
   done
+  # MOCK_OPENCODE_INSTALLED=1: dpkg reports OpenCode installed.
+  mock_bin dpkg <<'EOF'
+#!/bin/bash
+[[ "$1" == "-s" && "$2" == "ohmydebn-opencode-cli" && "${MOCK_OPENCODE_INSTALLED:-0}" == 1 ]]
+EOF
   sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g" "$AI_CLI_SCRIPT" >"$MOCK_DIR/ohmydebn-ai-cli-patched"
   chmod +x "$MOCK_DIR/ohmydebn-ai-cli-patched"
 }
@@ -40,10 +45,19 @@ fresh_scratch_home() {
 mock_init
 setup_mocks
 
-# --- No default-ai file at all: falls back to opencode-cli, no args ---
+# --- No default-ai file, OpenCode installed: falls back to it, no args ---
+fresh_scratch_home
+MOCK_OPENCODE_INSTALLED=1 run_ai_cli
+assert_contains "no config file, OpenCode installed: launches opencode-cli" "$(cat "$MOCK_CALLS")" "ohmydebn-opencode-cli"
+
+# --- No default-ai file, OpenCode not installed: says how to choose, as
+# Super + A offers the list, rather than starting OpenCode's installer ---
 fresh_scratch_home
 run_ai_cli
-assert_contains "no config file: launches opencode-cli" "$(cat "$MOCK_CALLS")" "ohmydebn-opencode-cli"
+STATUS=$?
+assert_eq "nothing chosen, nothing installed: runs no assistant or installer" "" "$(cat "$MOCK_CALLS")"
+assert_contains "nothing chosen, nothing installed: says how to choose" "$(cat "$MOCK_DIR/out")" "You haven't chosen a default AI assistant yet"
+assert_eq "nothing chosen, nothing installed: exits 1" "1" "$STATUS"
 
 # --- CLI-native tools launch their -cli companion with no extra args ---
 declare -A CLI_EXPECTED=(
@@ -88,8 +102,10 @@ done
 fresh_scratch_home
 mkdir -p "$SCRATCH_HOME/.config/ohmydebn/current"
 echo "some-garbage-value" >"$SCRATCH_HOME/.config/ohmydebn/current/default-ai"
+MOCK_OPENCODE_INSTALLED=1 run_ai_cli
+assert_contains "unknown stored value, OpenCode installed: falls back to opencode-cli" "$(cat "$MOCK_CALLS")" "ohmydebn-opencode-cli"
 run_ai_cli
-assert_contains "unknown stored value falls back to opencode-cli" "$(cat "$MOCK_CALLS")" "ohmydebn-opencode-cli"
+assert_eq "unknown stored value, OpenCode not installed: no installer" "" "$(cat "$MOCK_CALLS")"
 
 rm -rf "$SCRATCH_HOME"
 mock_cleanup

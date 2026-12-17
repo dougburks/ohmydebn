@@ -33,6 +33,9 @@ if ! dpkg -s "crush" >/dev/null 2>&1; then
   # it matched (see ohmydebn-theme-set-crush).
   /usr/share/ohmydebn/bin/ohmydebn-theme-set-crush --activate || true
 
+  # Crush's usage metrics start off (see ohmydebn-crush-metrics-off).
+  /usr/share/ohmydebn/bin/ohmydebn-crush-metrics-off || true
+
   # Installed onto a system that may already have a default AI assistant:
   # ask before changing it (defaults to no, and says nothing when this is
   # already the default - see ohmydebn-ai-set-default). A setting that

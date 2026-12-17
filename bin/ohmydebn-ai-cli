@@ -11,19 +11,31 @@
 # Desktop and OpenCode Desktop are GUIs too, but they have no "open this
 # directory" argument, so they just open.
 #
-# Same default-lookup/fallback logic as ohmydebn-ai - see that script's own
-# comment for why an unset or corrupted stored value falls back to opencode.
+# Reads the same stored default as ohmydebn-ai, with the same fallback for
+# an unset or unrecognized one: OpenCode when it's installed. Where
+# ohmydebn-ai then offers the list of assistants, this says how to choose.
 
 set -euo pipefail
 
 DEFAULT_AI_FILE="$HOME/.config/ohmydebn/current/default-ai"
 
-name="opencode"
+name=""
 if [[ -f "$DEFAULT_AI_FILE" ]]; then
   stored=$(<"$DEFAULT_AI_FILE")
   case "$stored" in
   opencode | opencode-desktop | claude-code | claude-desktop | chatgpt | codex | grok | crush | omp | pi | t3code | herdr | herdr-app | vscode) name="$stored" ;;
   esac
+fi
+# Nothing chosen: OpenCode when it's installed, as for Super + A.
+# Otherwise there's no assistant to run, and starting OpenCode's installer
+# would pick one for the user; Super + A offers the list instead.
+if [[ -z "$name" ]]; then
+  if dpkg -s ohmydebn-opencode-cli >/dev/null 2>&1; then
+    name="opencode"
+  else
+    echo "You haven't chosen a default AI assistant yet. Install one from OhMyDebn Menu > Apps > AI, or choose one in Setup > Defaults > Agent."
+    exit 1
+  fi
 fi
 
 case "$name" in

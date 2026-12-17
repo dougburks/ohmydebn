@@ -6,6 +6,11 @@ if ! dpkg -s "brave-browser" >/dev/null 2>&1; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Brave Browser" /usr/share/ohmydebn/bin/ohmydebn-brave-browser-install
 fi
 
+# Brave's analytics off for a profile from before OhMyDebn's seed did that,
+# now, while this browser is closed (see ohmydebn-brave-analytics-off).
+# Quick once done: it only checks its markers.
+/usr/share/ohmydebn/bin/ohmydebn-brave-analytics-off || true
+
 if dpkg -s "brave-browser" >/dev/null 2>&1; then
   /usr/bin/brave-browser
 fi

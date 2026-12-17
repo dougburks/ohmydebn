@@ -2,8 +2,10 @@
 #
 # Unit tests for Oh My Pi (omp, Stencil Labs' fork of Pi): the wrappers
 # bin/ohmydebn-omp-cli, -run and -install, which mirror Pi's (the package,
-# ohmydebn-oh-my-pi, installs only /usr/lib/ohmydebn-oh-my-pi/omp), and the
-# theme hook bin/ohmydebn-theme-set-omp. omp validates a theme against a
+# ohmydebn-oh-my-pi, installs only /usr/lib/ohmydebn-oh-my-pi/omp), the
+# one-time bin/ohmydebn-omp-updates-off (apt updates omp, so its own update
+# check and auto-update are turned off), and the theme hook
+# bin/ohmydebn-theme-set-omp. omp validates a theme against a
 # schema that requires every one of its color tokens and rejects unknown
 # ones, so the generated theme must match that list exactly -
 # OMP_REQUIRED_TOKENS below is the schema's list for the packaged release
@@ -62,7 +64,7 @@ mock_log "$helper \$*"
 EOF2
   done
   SCRATCH_HOME=$(mktemp -d)
-  for script in ohmydebn-omp-cli ohmydebn-omp-run ohmydebn-omp-install ohmydebn-theme-set-omp; do
+  for script in ohmydebn-omp-cli ohmydebn-omp-run ohmydebn-omp-install ohmydebn-omp-updates-off ohmydebn-theme-set-omp; do
     sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g; s#$OMP_BIN#$MOCK_BIN/omp#g" "$REPO_ROOT/bin/$script" >"$MOCK_BIN/$script"
     chmod +x "$MOCK_BIN/$script"
   done
@@ -118,6 +120,51 @@ assert_eq "menu install: publishes the OhMyDebn theme" "yes" "$([[ -f "$(THEME_F
 assert_contains "menu install: selects it for the dark slot through omp" "$CALLS" "omp config set theme.dark ohmydebn"
 assert_contains "menu install: selects it for the light slot through omp" "$CALLS" "omp config set theme.light ohmydebn"
 assert_contains "menu install: asks about the default AI assistant" "$CALLS" "ohmydebn-ai-set-default --ask omp"
+assert_contains "menu install: turns off omp's update check" "$CALLS" "omp config set startup.checkUpdate false"
+assert_contains "menu install: turns off omp's auto-update" "$CALLS" "omp config set update.auto false"
+teardown
+
+# --- updates-off: sets both once, then leaves the user's later choice alone ---
+setup yes
+run ohmydebn-omp-updates-off </dev/null >/dev/null 2>&1
+CALLS=$(cat "$MOCK_CALLS")
+assert_contains "updates-off: turns off the update check" "$CALLS" "omp config set startup.checkUpdate false"
+assert_contains "updates-off: turns off auto-update" "$CALLS" "omp config set update.auto false"
+assert_eq "updates-off: leaves its marker" "yes" \
+  "$([[ -f "$SCRATCH_HOME/.local/state/ohmydebn-config/omp-updates-off" ]] && echo yes || echo no)"
+: >"$MOCK_CALLS"
+run ohmydebn-omp-updates-off </dev/null >/dev/null 2>&1
+assert_eq "updates-off: a second run changes nothing" "" "$(cat "$MOCK_CALLS")"
+teardown
+
+# --- updates-off: without omp, does nothing and leaves no marker ---
+setup no
+rm -f "$MOCK_BIN/omp"
+run ohmydebn-omp-updates-off </dev/null >/dev/null 2>&1
+assert_eq "updates-off, not installed: exits 0" "0" "$?"
+assert_eq "updates-off, not installed: no marker, so the installer does it later" "no" \
+  "$([[ -e "$SCRATCH_HOME/.local/state/ohmydebn-config/omp-updates-off" ]] && echo yes || echo no)"
+teardown
+
+# --- updates-off: a setting omp refuses leaves no marker, to try again ---
+setup yes
+mock_bin omp <<'EOF2'
+#!/bin/bash
+mock_log "omp $*"
+exit 1
+EOF2
+run ohmydebn-omp-updates-off </dev/null >/dev/null 2>&1
+assert_eq "updates-off, omp fails: exits non-zero" "1" "$?"
+assert_eq "updates-off, omp fails: no marker" "no" \
+  "$([[ -e "$SCRATCH_HOME/.local/state/ohmydebn-config/omp-updates-off" ]] && echo yes || echo no)"
+teardown
+
+# --- install/config/omp.sh: existing installs get it on update ---
+setup yes
+sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g" "$REPO_ROOT/install/config/omp.sh" >"$MOCK_BIN/config-omp.sh"
+HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash -c "source '$MOCK_BIN/config-omp.sh'; echo sourced-ok" </dev/null >"$MOCK_DIR/out" 2>&1
+assert_contains "config step: carries on with the install" "$(cat "$MOCK_DIR/out")" "sourced-ok"
+assert_contains "config step: turns off the update check" "$(cat "$MOCK_CALLS")" "omp config set startup.checkUpdate false"
 teardown
 
 # --- --skip-prompt: installs and themes, never asks ---

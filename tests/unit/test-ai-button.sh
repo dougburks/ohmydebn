@@ -53,7 +53,7 @@ press() {
 setup_button claude-code
 press ""
 assert_contains "rows: open the current assistant by name, the starters, then the others, each with its icon" "$CALLS" \
-  "menu AI | $AI_ICON  Open Claude Code\\n$THEME_ICON  Make a theme\\n$APP_ICON  Make an app\\n$FIX_ICON  Fix my desktop\\n$SWAP_ICON  Choose another assistant"
+  "menu AI | $AI_ICON  Open Claude Code\\n$THEME_ICON  Make a theme\\n$APP_ICON  Make an app\\n$FIX_ICON  Fix my desktop\\n$SWAP_ICON  Open another assistant"
 assert_not_contains "Escape: nothing opened" "$CALLS" "ai "
 mock_cleanup
 
@@ -85,15 +85,15 @@ assert_contains "Fix my desktop: it follows the skill's guide, and asks before c
 mock_cleanup
 
 setup_button claude-code
-press "$SWAP_ICON  Choose another assistant"
-assert_contains "Choose another: Apps > AI" "$CALLS" "apps > ai"
+press "$SWAP_ICON  Open another assistant"
+assert_contains "Open another: Apps > AI" "$CALLS" "apps > ai"
 mock_cleanup
 
 # Nothing chosen and OpenCode not installed: the first row offers the list.
 setup_button ""
 press ""
 assert_contains "none yet: the first row offers the list" "$CALLS" "menu AI | $AI_ICON  Choose an AI assistant\\n$THEME_ICON  Make a theme"
-assert_not_contains "none yet: no Choose another row as well" "$CALLS" "Choose another"
+assert_not_contains "none yet: no Open another row as well" "$CALLS" "Open another"
 mock_cleanup
 
 # The name the Open row shows comes from ohmydebn-ai-set-default.

@@ -383,6 +383,19 @@ menu() {
     exit 0
   fi
 
+  # A list built at runtime (pick_default_agent, the AI button's...) isn't
+  # in the menu tree, so its search covers the whole tree, and a pick from
+  # there is no item of this list: handed to it, its fallback arm sent the
+  # rest of the path down whichever menus came next, and a search for
+  # "firefox" in Setup > Defaults > Agent ended up changing the default
+  # browser. Walk the whole path from the top instead, as a search there
+  # would, and end here when that's done.
+  if [[ "$result" == *" > "* && "$caller" != show_*_menu ]]; then
+    printf '%s\n' "${result//" > "/$'\n'}" >"$MENU_JUMP_QUEUE_FILE"
+    show_main_menu
+    exit 0
+  fi
+
   if [[ "$result" == *" > "* ]]; then
     # A searched descendant. ohmydebn-menu-picker always returns the full
     # absolute breadcrumb, so strip this call's own prefix off the front
@@ -896,7 +909,7 @@ ai_button_menu() {
     open="Choose an AI assistant"
   fi
   items="󱚤  $open\n󰏘  Make a theme\n󰣆  Make an app\n󰓣  Fix my desktop"
-  [[ -n "$name" ]] && items+="\n󰓡  Choose another assistant"
+  [[ -n "$name" ]] && items+="\n󰓡  Open another assistant"
   menu "AI" "$items"
   if [[ "$MENU_RESULT" == *"$open" ]]; then
     /usr/share/ohmydebn/bin/ohmydebn-ai
@@ -906,7 +919,7 @@ ai_button_menu() {
     /usr/share/ohmydebn/bin/ohmydebn-ai "$AI_APP_PROMPT"
   elif [[ "$MENU_RESULT" == *"Fix my desktop" ]]; then
     /usr/share/ohmydebn/bin/ohmydebn-ai "$AI_FIX_PROMPT"
-  elif [[ "$MENU_RESULT" == *"Choose another assistant" ]]; then
+  elif [[ "$MENU_RESULT" == *"Open another assistant" ]]; then
     show_ai_menu
   fi
   return 0

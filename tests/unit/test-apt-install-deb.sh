@@ -110,6 +110,11 @@ STUB
 mock_log "ohmydebn-ai-set-default $*"
 STUB
   ln -s "$MOCK_BIN/ohmydebn-ai-set-default" "$MOCK_DIR/root/usr/share/ohmydebn/bin/ohmydebn-ai-set-default"
+  mock_bin ohmydebn-vscode-telemetry-off <<'STUB'
+#!/bin/bash
+mock_log "ohmydebn-vscode-telemetry-off $*"
+STUB
+  ln -s "$MOCK_BIN/ohmydebn-vscode-telemetry-off" "$MOCK_DIR/root/usr/share/ohmydebn/bin/ohmydebn-vscode-telemetry-off"
   sed "s#/usr/share/ohmydebn#$MOCK_DIR/root/usr/share/ohmydebn#g" "$REPO_ROOT/bin/$2" >"$MOCK_DIR/installer"
 }
 
@@ -137,6 +142,7 @@ assert_contains "VS Code: asks the update API for the x64 .deb" "$(cat "$MOCK_CA
 assert_contains "VS Code: downloads the .deb the API names" "$(cat "$MOCK_CALLS")" "https://dl.example.com/code_1.0_amd64.deb"
 assert_contains "VS Code: the published checksum is verified" "$OUTPUT" "Checksum verified."
 assert_contains "VS Code: then pins Microsoft's repo to code" "$(cat "$MOCK_CALLS")" "tee /etc/apt/preferences.d/code.pref"
+assert_contains "VS Code: turns its telemetry off" "$(cat "$MOCK_CALLS")" "ohmydebn-vscode-telemetry-off"
 mock_cleanup
 
 setup_installer fail ohmydebn-code-install

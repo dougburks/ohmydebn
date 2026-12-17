@@ -204,6 +204,12 @@ assert_eq "shipped seed: Local State answers the tour's diagnostic-reports quest
   "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["user_experience_metrics"]["reporting_enabled"])' "$REPO_ROOT/config/BraveSoftware/Brave-Origin/Local State" 2>&1)"
 assert_eq "shipped seed: Local State acknowledges the P3A notice (no infobar on the first tab)" "True" \
   "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["brave"]["p3a"]["notice_acknowledged"])' "$REPO_ROOT/config/BraveSoftware/Brave-Origin/Local State" 2>&1)"
+assert_eq "shipped seed: Local State turns off Brave's product analytics (P3A)" "False" \
+  "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["brave"]["p3a"]["enabled"])' "$REPO_ROOT/config/BraveSoftware/Brave-Origin/Local State" 2>&1)"
+assert_eq "shipped seed: Local State turns off Brave's daily usage ping" "False" \
+  "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["brave"]["stats"]["reporting_enabled"])' "$REPO_ROOT/config/BraveSoftware/Brave-Origin/Local State" 2>&1)"
+assert_eq "shipped Brave Browser seed: Local State turns off P3A and the usage ping" "False False" \
+  "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["brave"]; print(d["p3a"]["enabled"], d["stats"]["reporting_enabled"])' "$REPO_ROOT/config/BraveSoftware/Brave-Browser/Local State" 2>&1)"
 assert_eq "shipped seed: Default/Preferences marks the welcome tour as seen" "True" \
   "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["brave"]["has_seen_brave_welcome_page"])' "$REPO_ROOT/config/BraveSoftware/Brave-Origin/Default/Preferences" 2>&1)"
 # The tour is gated on Chromium's first-run sentinel alone - an empty

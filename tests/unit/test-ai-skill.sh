@@ -29,6 +29,9 @@ setup() {
 mock_log "ohmydebn-headline $*"
 EOF2
   SCRATCH_HOME=$(mktemp -d)
+  # As if Antigravity had been installed and run once: only then is its
+  # skills directory linked (the scenario at the end checks without it).
+  mkdir -p "$SCRATCH_HOME/.gemini/antigravity"
   SKILL_SRC="$MOCK_DIR/ohmydebn-skill"
   mkdir -p "$SKILL_SRC"
   echo "---" >"$SKILL_SRC/SKILL.md"
@@ -119,6 +122,16 @@ rm "$SCRATCH_HOME/.agents/skills/ohmydebn"   # a legacy install never had this o
 EXIT_CODE=$(run_script)
 assert_eq "legacy markers: exits 0" "0" "$EXIT_CODE"
 assert_eq "legacy markers: new .agents link added despite old markers" "$SKILL_SRC" "$(readlink "$SCRATCH_HOME/.agents/skills/ohmydebn")"
+teardown
+
+# Scenario: Antigravity never installed: its directories aren't created,
+# and the other agents' links are made as usual.
+setup
+rm -rf "$SCRATCH_HOME/.gemini"
+assert_eq "no Antigravity: exits 0" "0" "$(run_script)"
+assert_eq "no Antigravity: no ~/.gemini created" "no" "$([[ -e "$SCRATCH_HOME/.gemini" ]] && echo yes || echo no)"
+assert_eq "no Antigravity: Claude Code's link made" "$SKILL_SRC" "$(readlink "$SCRATCH_HOME/.claude/skills/ohmydebn")"
+assert_eq "no Antigravity: the shared agents link made" "$SKILL_SRC" "$(readlink "$SCRATCH_HOME/.agents/skills/ohmydebn")"
 teardown
 
 test_summary

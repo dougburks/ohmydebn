@@ -29,7 +29,14 @@ if [[ "$terminal_ai" == true && "$installed" == true ]]; then
   # However it exits, the shell below still opens.
   "/usr/share/ohmydebn/bin/ohmydebn-$name-cli" || true
 elif [[ "$terminal_ai" == true ]]; then
-  echo "Your default AI assistant ($name) isn't installed. Install it from Apps > AI, or choose another in Setup > Defaults > Agent."
+  # --current names OpenCode when nothing was ever chosen, so tell that
+  # case apart rather than name an assistant the user never picked.
+  if [[ -f "$HOME/.config/ohmydebn/current/default-ai" ]]; then
+    display=$(/usr/share/ohmydebn/bin/ohmydebn-ai-set-default --display-name "$name" 2>/dev/null || echo "$name")
+    echo "Your default AI assistant ($display) isn't installed. Install it from Apps > AI, or choose another in Setup > Defaults > Agent."
+  else
+    echo "You haven't chosen a default AI assistant yet. Install one from Apps > AI, or choose one in Setup > Defaults > Agent."
+  fi
   echo
 else
   [[ -z "$label" ]] && label="$name"

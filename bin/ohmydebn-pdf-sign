@@ -12,6 +12,8 @@
 #   ohmydebn-pdf-sign sign in.pdf out.pdf --items items.json
 #   ohmydebn-pdf-sign signatures                       saved signatures
 #   ohmydebn-pdf-sign add-signature NAME IMAGE         save one from a scan
+#   ohmydebn-pdf-sign remove-signature NAME            delete a saved one
+#   ohmydebn-pdf-sign help items                       the items.json format
 #   ohmydebn-pdf-sign pages file.pdf                   page sizes in points
 #
 # The commands need no display, so a script or an AI agent can sign a PDF

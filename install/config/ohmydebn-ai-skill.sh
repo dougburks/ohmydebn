@@ -8,6 +8,9 @@
 #
 #   ~/.claude/skills                     Claude Code. OpenCode reads it too.
 #   ~/.gemini/antigravity/global_skills  Antigravity - reads nothing else.
+#                                        OhMyDebn doesn't offer it, so only
+#                                        once a user's own install has made
+#                                        ~/.gemini/antigravity.
 #   ~/.agents/skills                     The Agent Skills spec's shared,
 #                                        vendor-neutral directory: Pi and
 #                                        OpenCode scan it (Codex, Crush,
@@ -28,9 +31,11 @@
 SKILL_SRC=/usr/share/ohmydebn/config/ohmydebn-skill
 SKILL_DIRS=(
   "$HOME/.claude/skills"
-  "$HOME/.gemini/antigravity/global_skills"
   "$HOME/.agents/skills"
 )
+if [ -d "$HOME/.gemini/antigravity" ]; then
+  SKILL_DIRS+=("$HOME/.gemini/antigravity/global_skills")
+fi
 
 SKILL_HEADLINE_SHOWN=false
 for SKILL_DIR in "${SKILL_DIRS[@]}"; do

@@ -11,7 +11,8 @@
 # and the flash can shrink it, matching Omarchy's own
 # bin/omarchy-disk-speedtest). Runs until killed or a dd fails - the
 # caller starts several of these in parallel and is the one deciding
-# when a measurement window is over, by killing this process group.
+# when a measurement window is over, by stopping this worker's dd and then
+# the worker itself (ohmydebn-disk-speedtest's stop_workers).
 
 set -uo pipefail
 

@@ -32,6 +32,9 @@ if ! dpkg -s "ohmydebn-oh-my-pi" >/dev/null 2>&1; then
   mkdir -p "${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}"
   /usr/share/ohmydebn/bin/ohmydebn-theme-set-omp --activate || true
 
+  # apt updates it, so omp's own update check and auto-update stay off.
+  /usr/share/ohmydebn/bin/ohmydebn-omp-updates-off || true
+
   # Installed onto a system that may already have a default AI assistant:
   # ask before changing it (defaults to no, and says nothing when this is
   # already the default - see ohmydebn-ai-set-default). A setting that

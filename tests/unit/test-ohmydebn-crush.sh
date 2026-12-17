@@ -1,7 +1,9 @@
 #!/bin/bash
 #
 # Unit tests for Crush, Charm's terminal coding agent: bin/ohmydebn-crush
-# (the launcher), -run, -cli, -install and -remove. Crush comes from the
+# (the launcher), -run, -cli, -install and -remove, and
+# bin/ohmydebn-crush-metrics-off, which turns Crush's usage metrics off once
+# in its config. Crush comes from the
 # OhMyDebn repo, where ohmydebn-package-build republishes Charm's own
 # package, as it does gum, so installing it adds no third-party repo.
 #
@@ -33,7 +35,7 @@ EOF2
 #!/bin/bash
 mock_log "crush${*:+ $*} in ${PWD/#"$HOME"/"~"}"
 EOF2
-  for stub in ohmydebn-show-logo ohmydebn-show-done ohmydebn-terminal ohmydebn-ai-set-default ohmydebn-theme-set-crush; do
+  for stub in ohmydebn-show-logo ohmydebn-show-done ohmydebn-terminal ohmydebn-ai-set-default ohmydebn-theme-set-crush ohmydebn-crush-metrics-off; do
     printf '#!/bin/bash\nmock_log "%s${*:+ $*}"\n' "$stub" | mock_bin "$stub"
   done
   for script in ohmydebn-crush ohmydebn-crush-run ohmydebn-crush-cli ohmydebn-crush-install ohmydebn-crush-remove; do
@@ -64,9 +66,10 @@ setup
 run ohmydebn-crush-install $'\n'
 assert_eq "install: exits 0" "0" "$STATUS"
 assert_contains "install: asks before changing anything" "$OUTPUT" "Press Enter to continue or Ctrl-C to cancel."
-assert_eq "install: refreshes apt, installs crush, selects the OhMyDebn theme, asks about the default" "sudo /usr/bin/apt update
+assert_eq "install: refreshes apt, installs crush, selects the OhMyDebn theme, turns metrics off, asks about the default" "sudo /usr/bin/apt update
 sudo /usr/bin/apt -y install crush
 ohmydebn-theme-set-crush --activate
+ohmydebn-crush-metrics-off
 ohmydebn-ai-set-default --ask crush" "$CALLS"
 mock_cleanup
 
@@ -117,6 +120,81 @@ setup
 run ohmydebn-crush-remove
 assert_contains "remove, not installed: says so" "$OUTPUT" "Crush is not currently installed."
 assert_eq "remove, not installed: does nothing" "" "$CALLS"
+mock_cleanup
+
+# --- metrics-off: the real helper, on a scratch home ---
+# metrics_setup: the helper with Crush's path pointed at the mock, which
+# counts as installed while it exists.
+metrics_setup() {
+  setup
+  sed "s#/usr/bin/crush#$MOCK_BIN/crush#g" "$REPO_ROOT/bin/ohmydebn-crush-metrics-off" >"$MOCK_BIN/metrics-off"
+  chmod +x "$MOCK_BIN/metrics-off"
+  CONFIG="$MOCK_DIR/home/.config/crush/crush.json"
+  MARKER="$MOCK_DIR/home/.local/state/ohmydebn-config/crush-metrics-off"
+}
+metrics_run() {
+  HOME="$MOCK_DIR/home" PATH="$(mock_path)" bash "$MOCK_BIN/metrics-off" </dev/null >/dev/null 2>&1
+  STATUS=$?
+}
+
+metrics_setup
+metrics_run
+assert_eq "metrics-off, no config: exits 0" "0" "$STATUS"
+assert_eq "metrics-off, no config: writes one turning metrics off" "true" "$(jq -r .options.disable_metrics "$CONFIG")"
+assert_eq "metrics-off: leaves its marker" "yes" "$([[ -f "$MARKER" ]] && echo yes || echo no)"
+echo '{"options":{"disable_metrics":false}}' >"$CONFIG"
+metrics_run
+assert_eq "metrics-off: runs once, so metrics turned back on stay on" "false" "$(jq -r .options.disable_metrics "$CONFIG")"
+mock_cleanup
+
+metrics_setup
+mkdir -p "$(dirname "$CONFIG")"
+echo '{"options":{"tui":{"active_theme":"ohmydebn"}},"providers":{}}' >"$CONFIG"
+metrics_run
+assert_eq "metrics-off, existing config: adds the setting" "true" "$(jq -r .options.disable_metrics "$CONFIG")"
+assert_eq "metrics-off, existing config: keeps the theme" "ohmydebn" "$(jq -r .options.tui.active_theme "$CONFIG")"
+assert_eq "metrics-off, existing config: keeps the rest" "{}" "$(jq -c .providers "$CONFIG")"
+mock_cleanup
+
+metrics_setup
+mkdir -p "$(dirname "$CONFIG")"
+echo '{"options":{"disable_metrics":false}}' >"$CONFIG"
+metrics_run
+assert_eq "metrics-off, the user's own setting: kept" "false" "$(jq -r .options.disable_metrics "$CONFIG")"
+mock_cleanup
+
+# A crush.json linked from a dotfiles repo stays a link, and the repo's
+# file gets the setting.
+metrics_setup
+mkdir -p "$(dirname "$CONFIG")" "$MOCK_DIR/dotfiles"
+echo '{"options":{}}' >"$MOCK_DIR/dotfiles/crush.json"
+chmod 644 "$MOCK_DIR/dotfiles/crush.json"
+ln -s "$MOCK_DIR/dotfiles/crush.json" "$CONFIG"
+metrics_run
+assert_eq "metrics-off, symlinked config: still a link" "yes" "$([[ -L "$CONFIG" ]] && echo yes || echo no)"
+assert_eq "metrics-off, symlinked config: the linked file has the setting" "true" \
+  "$(jq -r .options.disable_metrics "$MOCK_DIR/dotfiles/crush.json")"
+assert_eq "metrics-off, symlinked config: keeps its mode" "644" "$(stat -c %a "$MOCK_DIR/dotfiles/crush.json")"
+mock_cleanup
+
+metrics_setup
+mkdir -p "$(dirname "$CONFIG")"
+printf '{\n  // mine\n  "options": {}\n}\n' >"$CONFIG"
+BEFORE=$(cat "$CONFIG")
+metrics_run
+assert_eq "metrics-off, a config jq can't read: exits 0" "0" "$STATUS"
+assert_eq "metrics-off, a config jq can't read: left as it was" "$BEFORE" "$(cat "$CONFIG")"
+assert_eq "metrics-off, a config jq can't read: no temporary file left" "" \
+  "$(find "$(dirname "$CONFIG")" -name 'crush.json.*')"
+mock_cleanup
+
+metrics_setup
+rm -f "$MOCK_BIN/crush"
+metrics_run
+assert_eq "metrics-off, Crush not installed: exits 0" "0" "$STATUS"
+assert_eq "metrics-off, Crush not installed: writes nothing" "no" "$([[ -e "$CONFIG" ]] && echo yes || echo no)"
+assert_eq "metrics-off, Crush not installed: no marker, so the installer does it later" "no" \
+  "$([[ -e "$MARKER" ]] && echo yes || echo no)"
 mock_cleanup
 
 test_summary

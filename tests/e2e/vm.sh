@@ -282,17 +282,21 @@ e2e_check_desktop() {
 
 # e2e_screenshot <name>: the whole screen, as <name>.png in the results.
 # Cinnamon's own screenshot service works on X11 and Wayland. Newer
-# Cinnamon (Mint 27) serves it as org.cinnamon.Screenshot; older releases
-# (6.4 in Debian 13) as org.gnome.Shell.Screenshot, with the same call.
+# Cinnamon serves it as org.cinnamon.Screenshot; older releases (6.4 in
+# Debian 13) as org.gnome.Shell.Screenshot. Its Screenshot call took
+# (include_cursor, flash, filename) until Cinnamon 6.8 (Mint 27), which
+# made it (include_cursor, filename, copy_to_clipboard): both are tried.
 # GNOME's own copy of that service refuses callers it doesn't know, so
 # before OhMyDebn installs Cinnamon a missing screenshot is only noted.
 e2e_screenshot() {
   local shot="/home/e2e/e2e-$1.png" service
   service=$(guest_session "rm -f $shot
 for name in org.cinnamon.Screenshot org.gnome.Shell.Screenshot; do
-  gdbus call --session --dest \$name --object-path /\${name//.//} \\
-    --method \$name.Screenshot false false $shot >/dev/null 2>&1 &&
-    test -s $shot && echo \$name && break
+  for args in 'false false $shot' 'false $shot false'; do
+    gdbus call --session --dest \$name --object-path /\${name//.//} \\
+      --method \$name.Screenshot \$args >/dev/null 2>&1 &&
+      test -s $shot && echo \$name && break 2
+  done
 done" || true)
   if [ -n "$service" ] && scp -q "${SSH_OPTS[@]}" "e2e@$IP:$shot" "$RESULTS/$1.png"; then
     pass "screenshot via $service ($RESULTS/$1.png)"

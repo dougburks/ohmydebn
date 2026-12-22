@@ -158,16 +158,22 @@ problems_of() {
 
 FAILED=0
 for job in "${JOB_LIST[@]}"; do [ "${STATUS[$job]}" = 0 ] || FAILED=$((FAILED + 1)); done
+# The template column is as wide as the longest name (tpl-mint27-wayland).
+W=8
+for job in "${JOB_LIST[@]}"; do
+  name=$(name_of "${job#*:}")
+  [ "${#name}" -le "$W" ] || W=${#name}
+done
 {
   echo "OhMyDebn end-to-end run, $(date '+%Y-%m-%d %H:%M'), $((SECONDS / 60)) minutes"
   echo
-  printf '%-8s %-16s %-6s %7s  %s\n' TEST TEMPLATE RESULT TIME PROBLEMS
+  printf "%-8s %-${W}s %-6s %7s  %s\n" TEST TEMPLATE RESULT TIME PROBLEMS
   for job in "${JOB_LIST[@]}"; do
     test="${job%:*}"
     id="${job#*:}"
     result=pass
     [ "${STATUS[$job]}" = 0 ] || result=FAIL
-    printf '%-8s %-16s %-6s %4dm%02ds  %s\n' "$test" "$(name_of "$id")" "$result" \
+    printf "%-8s %-${W}s %-6s %4dm%02ds  %s\n" "$test" "$(name_of "$id")" "$result" \
       $((ELAPSED[$job] / 60)) $((ELAPSED[$job] % 60)) "$([ "$result" = pass ] || problems_of "$test-$id")"
   done
   echo

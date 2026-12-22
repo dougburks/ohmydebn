@@ -248,3 +248,188 @@ e2e_vm_finish() {
     exit 1
   fi
 }
+
+# --- OhMyDebn installs and updates --------------------------------------
+#
+# Two things differ from a user's own install or update, both because the
+# harness reaches the VM over SSH:
+#  - Before the install, ufw is installed and told to let the controller
+#    (only) in on port 22 (e2e_allow_controller_ssh). OhMyDebn turns the
+#    firewall on and denies all incoming connections, which would otherwise
+#    lock the harness out after a reboot. OhMyDebn still turns it on.
+#  - Installs and updates are started detached from the SSH login, with the
+#    Cinnamon session's environment and none of SSH's (e2e_run_in_session).
+#    ufw refuses to turn on when it finds sshd among its parent processes,
+#    so an install run straight from SSH would end without a firewall,
+#    unlike any real one; detached, a dropped connection can't kill it
+#    either.
+
+# e2e_repo_uri <testing|stable>: that OhMyDebn apt repo's address.
+e2e_repo_uri() {
+  case "$1" in
+  testing) echo https://packages-testing.ohmydebn.org/ ;;
+  stable) echo https://packages.ohmydebn.org/ ;;
+  *) e2e_die "the channel must be testing or stable, not '$1'" ;;
+  esac
+}
+
+e2e_allow_controller_ssh() {
+  local controller
+  controller=$(guest 'echo "${SSH_CLIENT%% *}"')
+  say "Letting the controller ($controller) through the firewall on port 22"
+  # PackageKit refreshes the package lists right after boot and holds apt's
+  # lock meanwhile, so the update is retried until it gets the lock.
+  wait_for 600 guest 'sudo apt-get -qq update' || e2e_die "apt-get update kept failing for 10 minutes"
+  guest "sudo DEBIAN_FRONTEND=noninteractive apt-get -qq -o DPkg::Lock::Timeout=600 install -y ufw >/dev/null &&
+    sudo ufw allow from $controller to any port 22 proto tcp >/dev/null" ||
+    e2e_die "couldn't install ufw and allow SSH from the controller"
+}
+
+# e2e_install_sh_url <branch>: that branch's install.sh on GitHub. Users
+# get main's, through https://ohmydebn.org/install.sh.
+e2e_install_sh_url() {
+  [[ "$1" =~ ^[A-Za-z0-9._/-]+$ ]] || e2e_die "'$1' isn't a branch name"
+  echo "${E2E_INSTALL_URL:-https://raw.githubusercontent.com/dougburks/ohmydebn/refs/heads/$1/install.sh}"
+}
+
+# e2e_fetch_install_sh <url> [local file]: puts install.sh in e2e's home,
+# from the local file on the controller if one is given, else the URL.
+e2e_fetch_install_sh() {
+  if [ -n "${2:-}" ]; then
+    [ -s "$2" ] || e2e_die "no install.sh at $2"
+    scp -q "${SSH_OPTS[@]}" "$2" "e2e@$IP:install.sh" || e2e_die "couldn't copy $2"
+  else
+    guest "curl -fsSL --proto '=https' -o install.sh '$1'" || e2e_die "couldn't download $1"
+  fi
+  say "install.sh sha256 $(guest 'sha256sum install.sh' | cut -c1-64)"
+}
+
+# e2e_preseed_repo <testing|stable>: points a new install at that repo.
+# install.sh keeps an ohmydebn.sources it finds, so writing one first picks
+# the repo. Its signing key has to come with it: on a new install,
+# install.sh runs apt update (for curl and gpg) before it fetches the key,
+# and apt refuses a repo whose key is missing. The key is checked against
+# the fingerprint in the install.sh being tested, as install.sh checks it.
+# Stable needs neither: that's install.sh's own default, and its own key
+# download is then what gets tested.
+e2e_preseed_repo() {
+  local uri
+  [ "$1" = stable ] && return 0
+  uri=$(e2e_repo_uri "$1")
+  guest "set -e
+fpr=\$(sed -n 's/^OHMYDEBN_KEY_FINGERPRINT=\\([0-9A-F]\\{40\\}\\)\$/\\1/p' install.sh)
+[ -n \"\$fpr\" ]
+command -v gpg >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y gpg >/dev/null
+d=\$(mktemp -d)
+curl -fsSL --proto '=https' -o \$d/key.asc https://packages.ohmydebn.org/repo-key.asc
+got=\$(gpg --homedir \$d --show-keys --with-colons \$d/key.asc 2>/dev/null |
+  awk -F: '\$1 == \"pub\" { want = 1; next } want && \$1 == \"fpr\" { print \$10; want = 0 }')
+[ \"\$got\" = \"\$fpr\" ]
+gpg --homedir \$d --dearmor -o \$d/keyring.gpg \$d/key.asc
+sudo install -m 644 \$d/keyring.gpg /usr/share/keyrings/ohmydebn-keyring.gpg
+rm -rf \$d
+sudo tee /etc/apt/sources.list.d/ohmydebn.sources >/dev/null <<EOF
+Types: deb
+URIs: $uri
+Suites: trixie
+Components: main
+Signed-By: /usr/share/keyrings/ohmydebn-keyring.gpg
+EOF" || e2e_die "couldn't set up the $1 repo and its checked key"
+  pass "$1 repo set up, with OhMyDebn's key checked against install.sh's fingerprint"
+}
+
+# e2e_run_in_session <name> <timeout minutes> <command>: runs the command
+# (in e2e's home) detached from SSH, in the Cinnamon session's environment,
+# printing the installer's stages as they start. Its output goes to
+# <name>.log in the results. Sets RUN_STATUS to its exit status (124: timed
+# out) and records a pass or a fail.
+e2e_run_in_session() {
+  local name="$1" timeout="$2" command="$3" t now last=""
+  guest "cat >e2e-run-$name.sh <<'EOF'
+#!/bin/bash
+unset SSH_CLIENT SSH_CONNECTION SSH_TTY SSH_AUTH_SOCK
+pid=\$(pgrep -u e2e -xo cinnamon) || { echo 98 >e2e-$name.status; exit; }
+while IFS= read -r -d '' kv; do export \"\$kv\"; done </proc/\$pid/environ
+cd ~
+timeout ${timeout}m $command >e2e-$name.log 2>&1 </dev/null
+echo \$? >e2e-$name.status.new && mv e2e-$name.status.new e2e-$name.status
+EOF
+rm -f e2e-$name.status e2e-$name.log"
+  say "Running $command (up to $timeout minutes)"
+  say "Follow it with: ssh -i $SSH_KEY e2e@$IP tail -f e2e-$name.log"
+  guest "setsid -f bash e2e-run-$name.sh >/dev/null 2>&1" || e2e_die "couldn't start $command"
+
+  RUN_STATUS=""
+  for ((t = 0; t < (timeout + 5) * 60; t += 30)); do
+    sleep 30
+    RUN_STATUS=$(guest "cat e2e-$name.status 2>/dev/null" || true)
+    [ -n "$RUN_STATUS" ] && break
+    # The newest stage from the installer's own timeline, when it changes.
+    now=$(guest 'tail -1 .local/state/ohmydebn-logs/stages-latest.log 2>/dev/null' || true)
+    if [ -n "$now" ] && [ "$now" != "$last" ]; then
+      say "  $now"
+      last="$now"
+    fi
+  done
+  scp -q "${SSH_OPTS[@]}" "e2e@$IP:e2e-$name.log" "$RESULTS/$name.log" || true
+
+  case "$RUN_STATUS" in
+  0) pass "$command finished (exit 0)" ;;
+  "") e2e_die "$command didn't finish within $((timeout + 5)) minutes" ;;
+  124) fail "$command timed out after $timeout minutes" ;;
+  *) fail "$command failed (exit $RUN_STATUS)" ;;
+  esac
+  if [ "$RUN_STATUS" != 0 ]; then
+    say "Last lines of $RESULTS/$name.log:"
+    tail -25 "$RESULTS/$name.log" | sed 's/^/    /'
+  fi
+}
+
+# e2e_check_package <testing|stable>: the ohmydebn package is installed,
+# from that repo. Sets PKG_VERSION.
+e2e_check_package() {
+  local uri from host
+  uri=$(e2e_repo_uri "$1")
+  PKG_VERSION=$(guest "dpkg-query -W -f '\${Version}' ohmydebn 2>/dev/null" || true)
+  if [ -z "$PKG_VERSION" ]; then
+    fail "the ohmydebn package isn't installed"
+    return 0
+  fi
+  pass "ohmydebn $PKG_VERSION is installed"
+  from=$(guest "apt-cache policy ohmydebn 2>/dev/null | grep -A1 -F '*** $PKG_VERSION' | tail -1" || true)
+  host=${uri#https://}
+  if [[ "$from" == *" https://${host%/} "* ]]; then
+    pass "it came from the $1 repo"
+  else
+    fail "it didn't come from the $1 repo ($uri): ${from:-no source}"
+  fi
+}
+
+# e2e_check_after_reboot <label>: reboots, then checks the desktop, the
+# firewall and ohmydebn-doctor (doctor-<label>.txt), takes a screenshot
+# (<label>.png), and saves the journal and OhMyDebn's own logs.
+e2e_check_after_reboot() {
+  local label="$1"
+  e2e_reboot
+  pass "VM $VMID rebooted and still takes SSH from the controller"
+  e2e_check_desktop
+  guest 'sudo ufw status | head -1' | grep -q 'Status: active' &&
+    pass "firewall is on" || fail "firewall is off"
+  # The doctor checks that the clock is synchronized, and right after boot
+  # it isn't yet: chrony needs a few seconds for its first answers. Give it
+  # up to 2 minutes, as a user would by the time they ran the doctor; a
+  # clock that never syncs still fails the doctor.
+  wait_for 120 guest 'chronyc tracking 2>/dev/null | grep -qE "^Leap status *: *Normal" ||
+    [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ]' ||
+    say "The clock still isn't synchronized after 2 minutes"
+  say "Running ohmydebn-doctor in the session"
+  if guest_session '/usr/share/ohmydebn/bin/ohmydebn-doctor' >"$RESULTS/doctor-$label.txt" 2>&1; then
+    pass "ohmydebn-doctor ($(grep -c '^  ok - ' "$RESULTS/doctor-$label.txt" || true) ok)"
+  else
+    fail "ohmydebn-doctor (exit $?):"
+    grep '^  FAIL - ' "$RESULTS/doctor-$label.txt" || tail -20 "$RESULTS/doctor-$label.txt"
+  fi
+  e2e_screenshot "$label"
+  guest 'tar -C ~/.local/state -czf - ohmydebn-logs 2>/dev/null' >"$RESULTS/ohmydebn-logs-$label.tar.gz" || true
+  e2e_save_journal "$label"
+}

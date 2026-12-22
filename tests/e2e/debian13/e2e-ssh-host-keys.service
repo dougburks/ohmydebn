@@ -1,0 +1,13 @@
+# Installed by the e2e template's late.sh: the template has no SSH host
+# keys, so each clone generates its own before sshd starts.
+[Unit]
+Description=Generate SSH host keys for this test VM
+Before=ssh.service
+ConditionPathExists=!/etc/ssh/ssh_host_ed25519_key
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ssh-keygen -A
+
+[Install]
+WantedBy=multi-user.target

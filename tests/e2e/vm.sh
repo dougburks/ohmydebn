@@ -204,10 +204,31 @@ e2e_clone_and_boot() {
       e2e_die "couldn't clone template $TEMPLATE"
     }
   exec {lock}>&-
+  e2e_fixed_mac
   say "Starting VM $VMID"
   e2e_task POST "/nodes/$PVE_NODE/qemu/$VMID/status/start" || e2e_die "VM $VMID didn't start"
   e2e_wait_ssh
   pass "VM $VMID is up at $IP and takes the harness key over SSH"
+}
+
+# e2e_fixed_mac: gives the clone a MAC address of its VM ID's own. A clone
+# gets a new random one, so every test VM took a new DHCP lease, and after
+# a day of test runs the router's pool ran out (no address within 5
+# minutes, on every template). With one MAC per VM ID, a test VM gets the
+# lease its ID had last time. 02: marks the address as locally assigned,
+# so it can't be any real card's.
+e2e_fixed_mac() {
+  local net0 mac
+  mac=$(printf '02:E2:E0:00:%02X:%02X' $((VMID >> 8 & 255)) $((VMID & 255)))
+  net0=$(e2e_api GET "/nodes/$PVE_NODE/qemu/$VMID/config" | python3 -c '
+import json, re, sys
+net0 = (json.load(sys.stdin) or {}).get("net0", "")
+# "virtio=BC:24:11:..,bridge=vmbr0": the model, then its MAC.
+print(re.sub(r"^([a-z0-9]+)=[0-9A-Fa-f:]{17}", r"\1=" + sys.argv[1], net0))
+' "$mac")
+  [[ "$net0" == *"=$mac,"* ]] || e2e_die "VM $VMID has no network card to give a MAC address (net0: ${net0:-none})"
+  e2e_api PUT "/nodes/$PVE_NODE/qemu/$VMID/config" --data-urlencode "net0=$net0" >/dev/null ||
+    e2e_die "couldn't set VM $VMID's MAC address"
 }
 
 # e2e_reboot: reboots the VM and waits until it's back on a new boot.
@@ -245,9 +266,13 @@ e2e_check_desktop() {
     guest 'loginctl list-sessions; systemctl status display-manager --no-pager' || true
     return 0
   fi
+  # The harness's own SSH login is a user session too (type tty), and
+  # loginctl may list it first (it did on Mint), so only an X11 or Wayland
+  # session counts.
   type=$(guest 'for s in $(loginctl list-sessions --no-legend | awk "\$3==\"e2e\" {print \$1}"); do
-    [ "$(loginctl show-session "$s" -p Class --value)" = user ] &&
-      loginctl show-session "$s" -p Type --value && break; done' || true)
+    [ "$(loginctl show-session "$s" -p Class --value)" = user ] || continue
+    t=$(loginctl show-session "$s" -p Type --value)
+    case "$t" in x11 | wayland) echo "$t" && break ;; esac; done' || true)
   if [ -n "$type" ]; then
     pass "graphical login session for e2e ($type)"
   else

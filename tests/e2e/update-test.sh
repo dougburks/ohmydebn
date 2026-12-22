@@ -71,8 +71,13 @@ e2e_run_in_session install 90 'bash install.sh --yes --skip-upgrade'
 [ "$RUN_STATUS" = 0 ] || e2e_die "the starting install failed, so there's nothing to update"
 e2e_check_package stable
 STABLE_VERSION=$PKG_VERSION
+# A check stable fails is a bug users already have, and the install test
+# catches it if testing still has it. So it's noted here, not failed, and
+# the update goes ahead: whether updating fixes it is part of what this
+# tests. (Ubuntu's stable 4.20.0 started GNOME rather than Cinnamon.)
+E2E_KNOWN_FAILS=1
 e2e_check_after_reboot stable
-[ "$FAILED" = 0 ] || e2e_die "the stable install isn't healthy, so its update wouldn't tell us much"
+unset E2E_KNOWN_FAILS
 
 # --- Switch to testing and update -----------------------------------------
 

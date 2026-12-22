@@ -13,8 +13,9 @@
 # Results (log, screenshot, journal) go to
 # ~/e2e-results/<time>-smoke-<template>/.
 #
-# Usage: tests/e2e/smoke.sh [--keep] [template VM ID, default 900]
-#   --keep   leave the clone running afterwards, to look at it
+# Usage: tests/e2e/smoke.sh [--keep | --keep-failed] [template VM ID, default 900]
+#   --keep          leave the clone running afterwards, to look at it
+#   --keep-failed   leave it running only if a check failed (run.sh passes it)
 
 # KEEP is set here and read by vm.sh, which shellcheck may not follow.
 # shellcheck disable=SC2034
@@ -28,10 +29,17 @@ E2E_DIR="$(dirname "${BASH_SOURCE[0]}")"
 . "$E2E_DIR/vm.sh"
 e2e_load_config
 
-if [ "${1:-}" = --keep ]; then
+case "${1:-}" in
+--keep)
   KEEP=always
   shift
-fi
+  ;;
+--keep-failed)
+  KEEP=failed
+  shift
+  ;;
+-*) e2e_die "unknown option $1" ;;
+esac
 e2e_vm_init smoke "${1:-900}"
 
 e2e_clone_and_boot

@@ -51,7 +51,14 @@ e2e_vm_init() {
 
 say() { printf '[%5ds] %s\n' $((SECONDS - START)) "$*"; }
 pass() { say "PASS  $*"; }
+# With E2E_KNOWN_FAILS set, a failed check is noted and not counted:
+# update-test.sh sets it while checking the stable install it starts
+# from, whose bugs are already released. The update is what's tested.
 fail() {
+  if [ -n "${E2E_KNOWN_FAILS:-}" ]; then
+    say "Note: stable already fails this: $*"
+    return
+  fi
   say "FAIL  $*"
   FAILED=$((FAILED + 1))
 }

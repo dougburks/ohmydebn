@@ -1,9 +1,10 @@
 #!/bin/sh
 #
-# finish.sh: the e2e Linux Mint 22 template's last install step, run by
-# Ubiquity (ubiquity/success_command in preseed.cfg) in the live system
-# once the new system is installed at /target. template-mint22.sh puts it
-# in the initrd, with ubuntu/late.sh and the harness's SSH key.
+# finish.sh: the e2e Linux Mint templates' last install step, run in the
+# live system once the new system is installed at /target: for Mint 22 by
+# Ubiquity (ubiquity/success_command in preseed.cfg), for Mint 27 by
+# mint27/install.sh. The template builders put it in the initrd, with
+# ubuntu/late.sh and the harness's SSH key, under /e2e.
 #
 # Mint's ISO has neither the SSH server nor the QEMU guest agent, so it
 # installs both in the new system from Mint's and Ubuntu's archives, gives

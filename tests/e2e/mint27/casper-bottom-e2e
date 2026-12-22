@@ -1,0 +1,27 @@
+#!/bin/sh
+#
+# casper-bottom-e2e: a casper boot script, run in the initrd once the live
+# system is mounted at /root, that sets up the e2e Linux Mint 27 template's
+# install. template-mint27.sh adds it to the ISO's initrd as
+# /scripts/casper-bottom/99e2e, with the /e2e folder, and adds it to that
+# folder's ORDER, the list initramfs-tools runs.
+#
+# It copies /e2e into the live system and enables e2e-install.service
+# there, which installs at boot (see install.sh). (Mint 22's template did
+# this through casper's preseed early command, but casper keeps preseed
+# answers in debconf, and without Ubiquity, which Mint 27 dropped, debconf
+# has no question to keep them under.)
+
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+prereqs)
+  prereqs
+  exit 0
+  ;;
+esac
+
+cp -r /e2e /root/
+cp /e2e/e2e-install.service /root/etc/systemd/system/
+mkdir -p /root/etc/systemd/system/multi-user.target.wants
+ln -sf /etc/systemd/system/e2e-install.service /root/etc/systemd/system/multi-user.target.wants/

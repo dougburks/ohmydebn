@@ -1,0 +1,10 @@
+# Installs the e2e Linux Mint 27 template from its live system, at boot,
+# then powers off: see install.sh. casper-bottom-e2e enables it.
+[Unit]
+Description=OhMyDebn e2e: install Linux Mint unattended
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /e2e/install.sh

@@ -11,8 +11,9 @@
 #   E2E_SSH_KEY                the harness key (default ~/.ssh/id_ed25519)
 
 # e2e_vm_init <test name> <template VM ID>: starts the results directory
-# (~/e2e-results/<time>-<test>-<template>/, with everything printed copied
-# to log.txt there) and the exit trap.
+# (~/e2e-results/<time>-<test>-<template>/, or <test>-<template>/ inside
+# E2E_RUN_DIR when run.sh runs it, with everything printed copied to
+# log.txt there) and the exit trap.
 e2e_vm_init() {
   TEST_NAME="$1"
   TEMPLATE="$2"
@@ -20,7 +21,11 @@ e2e_vm_init() {
   SSH_KEY="${E2E_SSH_KEY:-$HOME/.ssh/id_ed25519}"
   [ -s "$SSH_KEY" ] || e2e_die "no harness SSH key at $SSH_KEY"
 
-  RESULTS="$HOME/e2e-results/$(date +%Y%m%d-%H%M%S)-$TEST_NAME-$TEMPLATE"
+  if [ -n "${E2E_RUN_DIR:-}" ]; then
+    RESULTS="$E2E_RUN_DIR/$TEST_NAME-$TEMPLATE"
+  else
+    RESULTS="$HOME/e2e-results/$(date +%Y%m%d-%H%M%S)-$TEST_NAME-$TEMPLATE"
+  fi
   mkdir -p "$RESULTS"
   exec > >(tee "$RESULTS/log.txt") 2>&1
 
@@ -155,7 +160,14 @@ e2e_wait_ssh() {
 }
 
 # e2e_clone_and_boot: a linked clone of the template, started, reachable.
+# Tests running at the same time (run.sh runs several) would otherwise
+# pick the same free VM ID: the ID is taken only once the clone exists. So
+# picking it and cloning happen under a lock on the controller.
 e2e_clone_and_boot() {
+  local lock_dir="$HOME/.cache/ohmydebn-e2e" lock
+  mkdir -p "$lock_dir"
+  exec {lock}>"$lock_dir/vmid.lock"
+  flock "$lock"
   VMID=$(e2e_next_vmid)
   say "Cloning template $TEMPLATE to VM $VMID (linked clone)"
   e2e_task POST "/nodes/$PVE_NODE/qemu/$TEMPLATE/clone" \
@@ -165,6 +177,7 @@ e2e_clone_and_boot() {
       VMID=""
       e2e_die "couldn't clone template $TEMPLATE"
     }
+  exec {lock}>&-
   say "Starting VM $VMID"
   e2e_task POST "/nodes/$PVE_NODE/qemu/$VMID/status/start" || e2e_die "VM $VMID didn't start"
   e2e_wait_ssh

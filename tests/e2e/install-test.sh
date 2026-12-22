@@ -8,7 +8,7 @@
 #  2. Point the machine at the OhMyDebn repo being tested (by default the
 #     testing repo, which holds what the next release will ship), and fetch
 #     install.sh from the matching branch on GitHub (dev by default).
-#  3. Run `install.sh --yes --skip-upgrade` in e2e's Cinnamon session, as if
+#  3. Run `install.sh --yes --skip-upgrade` in e2e's desktop session, as if
 #     typed in a terminal on that desktop.
 #  4. Reboot, then check that Cinnamon comes back and the firewall is on,
 #     run ohmydebn-doctor in the session, and take a screenshot.

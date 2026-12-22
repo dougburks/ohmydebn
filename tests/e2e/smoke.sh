@@ -6,8 +6,9 @@
 # It makes a linked clone of the template, starts it, finds its address
 # through the QEMU guest agent, logs in over SSH with the harness key, and
 # checks that the clone got its own identity (machine ID, SSH host keys),
-# that the e2e user was logged in to Cinnamon automatically, and that
-# Cinnamon's screenshot service works. Then it destroys the clone.
+# that the e2e user was logged in to the template's desktop automatically,
+# and that Cinnamon's screenshot service works where the desktop is
+# Cinnamon. Then it destroys the clone.
 #
 # Results (log, screenshot, journal) go to
 # ~/e2e-results/<time>-smoke-<template>/.

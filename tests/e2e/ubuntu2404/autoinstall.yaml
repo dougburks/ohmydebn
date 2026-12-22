@@ -1,0 +1,41 @@
+#cloud-config
+#
+# autoinstall.yaml: the answers for the e2e Ubuntu 24.04 template's
+# unattended install, in Ubuntu's autoinstall format. The Desktop ISO's
+# installer reads it through cloud-init, from a small "cidata" disc that
+# template-ubuntu2404.sh makes; under cloud-init the settings sit under
+# the top-level autoinstall: key.
+#
+# It installs what a user gets from the installer's defaults (the minimal
+# Ubuntu Desktop, GNOME with GDM), plus the SSH server and the QEMU guest
+# agent the harness needs, then runs late.sh in the new system.
+# template-ubuntu2404.sh fills in the @...@ values.
+
+autoinstall:
+  version: 1
+  locale: en_US.UTF-8
+  keyboard:
+    layout: us
+  timezone: Etc/UTC
+  identity:
+    realname: OhMyDebn Tester
+    username: e2e
+    hostname: ubuntu2404
+    # A random password nobody ever sees: the harness logs in by SSH key
+    # and the desktop logs in by itself.
+    password: '@USER_PASSWORD_HASH@'
+  ssh:
+    install-server: true
+    allow-pw: false
+    authorized-keys:
+      - '@AUTHORIZED_KEY@'
+  storage:
+    layout:
+      name: direct
+  packages:
+    - qemu-guest-agent
+  late-commands:
+    - echo '@LATE_SH_BASE64@' | base64 -d >/target/root/e2e-late.sh
+    - curtin in-target -- sh /root/e2e-late.sh
+    - rm -f /target/root/e2e-late.sh
+  shutdown: poweroff

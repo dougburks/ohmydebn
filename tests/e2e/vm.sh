@@ -121,17 +121,36 @@ for iface in (json.load(sys.stdin) or {}).get("result", []):
 # guest <command>: runs a command in the VM as e2e, with no stdin.
 guest() { ssh "${SSH_OPTS[@]}" "e2e@$IP" "$@" </dev/null; }
 
-# guest_session <command>: runs a command in the VM with the environment
-# of e2e's running Cinnamon session (its session bus, DISPLAY or
+# The shell function that gives a command in the VM the environment of
+# e2e's running desktop session (its session bus, DISPLAY or
 # WAYLAND_DISPLAY, XDG_* and so on), as if typed in a terminal on that
 # desktop. A bare SSH login has none of that, and gsettings, gdbus and the
-# doctor's session checks would see a different, empty session.
+# doctor's session checks would see a different, empty session. The
+# environment is borrowed from the desktop's main process: Cinnamon's
+# once OhMyDebn is installed, before that whatever desktop the template
+# ships (GNOME on Ubuntu). It fails if no desktop is running.
+E2E_SESSION_ENV='e2e_session_env() {
+  local p pid=""
+  for p in cinnamon gnome-shell cosmic-session xfce4-session; do
+    pid=$(pgrep -u e2e -xo "$p") && break
+  done
+  [ -n "$pid" ] || { echo "No desktop session is running for e2e" >&2; return 97; }
+  while IFS= read -r -d "" kv; do export "$kv"; done </proc/$pid/environ
+  # gnome-shell is the Wayland compositor itself, so its own environment
+  # has no WAYLAND_DISPLAY, which a terminal on that desktop would have.
+  if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/wayland-0" ]; then
+    export WAYLAND_DISPLAY=wayland-0
+  fi
+  cd ~
+}'
+
+# guest_session <command>: runs a command in the VM in e2e's desktop
+# session's environment (see E2E_SESSION_ENV).
 guest_session() {
   local script
-  script='pid=$(pgrep -u e2e -xo cinnamon) || { echo "Cinnamon is not running" >&2; exit 97; }
-while IFS= read -r -d "" kv; do export "$kv"; done </proc/$pid/environ
-cd ~
-'"$1"
+  script="$E2E_SESSION_ENV
+e2e_session_env || exit 97
+$1"
   guest "bash -c $(printf %q "$script")"
 }
 
@@ -203,15 +222,19 @@ e2e_reboot() {
   e2e_die "VM $VMID didn't come back from a reboot within 5 minutes"
 }
 
-# e2e_check_desktop: Cinnamon running for e2e in a graphical session.
-# Prints the session type (x11 or wayland) to the log.
+# e2e_check_desktop [cinnamon]: a desktop running for e2e in a graphical
+# session: with "cinnamon" (after OhMyDebn is installed) it must be
+# Cinnamon, otherwise whatever desktop the template ships. Prints the
+# session type (x11 or wayland) to the log.
 e2e_check_desktop() {
-  local type
-  say "Waiting for Cinnamon (up to 3 minutes)"
-  if wait_for 180 guest 'pgrep -u e2e -x cinnamon'; then
-    pass "Cinnamon is running for e2e"
+  local want="${1:-}" desktops="cinnamon gnome-shell cosmic-session xfce4-session" desktop type
+  [ "$want" = cinnamon ] && desktops=cinnamon
+  say "Waiting for ${want:+Cinnamon, }the desktop (up to 3 minutes)"
+  if wait_for 180 guest "for p in $desktops; do pgrep -u e2e -x \$p && exit; done; exit 1"; then
+    desktop=$(guest "for p in $desktops; do pgrep -u e2e -x \$p >/dev/null && echo \$p && exit; done")
+    pass "the desktop is running for e2e ($desktop)"
   else
-    fail "Cinnamon isn't running for e2e"
+    if [ "$want" = cinnamon ]; then fail "Cinnamon isn't running for e2e"; else fail "no desktop is running for e2e"; fi
     guest 'loginctl list-sessions; systemctl status display-manager --no-pager' || true
     return 0
   fi
@@ -229,6 +252,8 @@ e2e_check_desktop() {
 # Cinnamon's own screenshot service works on X11 and Wayland. Newer
 # Cinnamon (Mint 27) serves it as org.cinnamon.Screenshot; older releases
 # (6.4 in Debian 13) as org.gnome.Shell.Screenshot, with the same call.
+# GNOME's own copy of that service refuses callers it doesn't know, so
+# before OhMyDebn installs Cinnamon a missing screenshot is only noted.
 e2e_screenshot() {
   local shot="/home/e2e/e2e-$1.png" service
   service=$(guest_session "rm -f $shot
@@ -239,6 +264,8 @@ for name in org.cinnamon.Screenshot org.gnome.Shell.Screenshot; do
 done" || true)
   if [ -n "$service" ] && scp -q "${SSH_OPTS[@]}" "e2e@$IP:$shot" "$RESULTS/$1.png"; then
     pass "screenshot via $service ($RESULTS/$1.png)"
+  elif ! guest 'pgrep -u e2e -x cinnamon' >/dev/null; then
+    say "No screenshot $1: this desktop isn't Cinnamon, whose screenshot service the harness uses"
   else
     fail "screenshot $1 (neither org.cinnamon.Screenshot nor org.gnome.Shell.Screenshot worked)"
   fi
@@ -271,7 +298,7 @@ e2e_vm_finish() {
 #    firewall on and denies all incoming connections, which would otherwise
 #    lock the harness out after a reboot. OhMyDebn still turns it on.
 #  - Installs and updates are started detached from the SSH login, with the
-#    Cinnamon session's environment and none of SSH's (e2e_run_in_session).
+#    desktop session's environment and none of SSH's (e2e_run_in_session).
 #    ufw refuses to turn on when it finds sshd among its parent processes,
 #    so an install run straight from SSH would end without a firewall,
 #    unlike any real one; detached, a dropped connection can't kill it
@@ -298,6 +325,16 @@ e2e_allow_controller_ssh() {
     e2e_die "couldn't install ufw and allow SSH from the controller"
 }
 
+# The shell function a command in the VM downloads with: fetch <file>
+# <https URL>. curl where the distro has it, else wget.
+E2E_FETCH='fetch() {
+  if command -v curl >/dev/null; then
+    curl -fsSL --proto "=https" -o "$1" "$2"
+  else
+    wget -q --https-only -O "$1" "$2"
+  fi
+}'
+
 # e2e_install_sh_url <branch>: that branch's install.sh on GitHub. Users
 # get main's, through https://ohmydebn.org/install.sh.
 e2e_install_sh_url() {
@@ -312,7 +349,14 @@ e2e_fetch_install_sh() {
     [ -s "$2" ] || e2e_die "no install.sh at $2"
     scp -q "${SSH_OPTS[@]}" "$2" "e2e@$IP:install.sh" || e2e_die "couldn't copy $2"
   else
-    guest "curl -fsSL --proto '=https' -o install.sh '$1'" || e2e_die "couldn't download $1"
+    # The docs say to download it with curl, which some distros don't ship
+    # (Ubuntu 24.04 Desktop has only wget): noted, then fetched with wget,
+    # so the install still gets tested. install.sh installs curl itself.
+    if ! guest 'command -v curl' >/dev/null; then
+      say "Note: no curl here, so the docs' \"curl -LO https://ohmydebn.org/install.sh\" fails on this distro; using wget"
+    fi
+    guest "$E2E_FETCH
+fetch install.sh '$1'" || e2e_die "couldn't download $1"
   fi
   say "install.sh sha256 $(guest 'sha256sum install.sh' | cut -c1-64)"
 }
@@ -334,7 +378,8 @@ fpr=\$(sed -n 's/^OHMYDEBN_KEY_FINGERPRINT=\\([0-9A-F]\\{40\\}\\)\$/\\1/p' insta
 [ -n \"\$fpr\" ]
 command -v gpg >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get -qq install -y gpg >/dev/null
 d=\$(mktemp -d)
-curl -fsSL --proto '=https' -o \$d/key.asc https://packages.ohmydebn.org/repo-key.asc
+$E2E_FETCH
+fetch \$d/key.asc https://packages.ohmydebn.org/repo-key.asc
 got=\$(gpg --homedir \$d --show-keys --with-colons \$d/key.asc 2>/dev/null |
   awk -F: '\$1 == \"pub\" { want = 1; next } want && \$1 == \"fpr\" { print \$10; want = 0 }')
 [ \"\$got\" = \"\$fpr\" ]
@@ -352,7 +397,7 @@ EOF" || e2e_die "couldn't set up the $1 repo and its checked key"
 }
 
 # e2e_run_in_session <name> <timeout minutes> <command>: runs the command
-# (in e2e's home) detached from SSH, in the Cinnamon session's environment,
+# (in e2e's home) detached from SSH, in the desktop session's environment,
 # printing the installer's stages as they start. Its output goes to
 # <name>.log in the results. Sets RUN_STATUS to its exit status (124: timed
 # out) and records a pass or a fail.
@@ -361,9 +406,8 @@ e2e_run_in_session() {
   guest "cat >e2e-run-$name.sh <<'EOF'
 #!/bin/bash
 unset SSH_CLIENT SSH_CONNECTION SSH_TTY SSH_AUTH_SOCK
-pid=\$(pgrep -u e2e -xo cinnamon) || { echo 98 >e2e-$name.status; exit; }
-while IFS= read -r -d '' kv; do export \"\$kv\"; done </proc/\$pid/environ
-cd ~
+$E2E_SESSION_ENV
+e2e_session_env || { echo 98 >e2e-$name.status; exit; }
 timeout ${timeout}m $command >e2e-$name.log 2>&1 </dev/null
 echo \$? >e2e-$name.status.new && mv e2e-$name.status.new e2e-$name.status
 EOF
@@ -425,7 +469,7 @@ e2e_check_after_reboot() {
   local label="$1"
   e2e_reboot
   pass "VM $VMID rebooted and still takes SSH from the controller"
-  e2e_check_desktop
+  e2e_check_desktop cinnamon
   guest 'sudo ufw status | head -1' | grep -q 'Status: active' &&
     pass "firewall is on" || fail "firewall is off"
   # The doctor checks that the clock is synchronized, and right after boot

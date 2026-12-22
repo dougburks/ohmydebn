@@ -8,7 +8,7 @@
 #     serves), with `install.sh --yes --skip-upgrade`. Reboot and check it.
 #  2. Switch it to the testing repo with ohmydebn-channel, answering its
 #     question as a user would.
-#  3. Run `ohmydebn-update --yes` in e2e's Cinnamon session, the command
+#  3. Run `ohmydebn-update --yes` in e2e's desktop session, the command
 #     behind Update > OhMyDebn: it updates the packages and reruns the new
 #     install.sh.
 #  4. Check that ohmydebn now comes from testing, then reboot, check that

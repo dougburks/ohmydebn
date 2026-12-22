@@ -22,6 +22,12 @@
 #   The key is the controller's harness key (its ~/.ssh/id_ed25519.pub),
 #   which the harness uses to log into every test VM.
 #
+# Start it as a service, so it keeps going when the shell it was started
+# from closes (leaving the web UI's Shell page ends that shell, and stopped
+# a build halfway once), and follow its output from any shell:
+#   systemd-run --unit=e2e-template-debian13 --collect bash /root/e2e/template-debian13.sh /root/harness.pub
+#   journalctl -fu e2e-template-debian13
+#
 # To rebuild, destroy the old template first: qm destroy 900 --purge
 
 set -euo pipefail

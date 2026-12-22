@@ -8,6 +8,8 @@
 # cinnamon-session/startxfce4 priority tie update-alternatives keeps the
 # first-installed one, XFCE), and LightDM's user-session default via a
 # lightdm.conf.d drop-in plus fixing an explicit override in lightdm.conf.
+# A third layer sets GDM's remembered session for the installing user
+# through AccountsService (busctl, mocked) when none is set yet.
 #
 # update-alternatives/ohmydebn-headline are mocked, sudo is mocked to log
 # and then run its command, and the script's hardcoded system paths are
@@ -48,6 +50,20 @@ EOF2
 #!/bin/bash
 mock_log "ohmydebn-headline $*"
 EOF2
+  # AccountsService: the user's remembered session is $MOCK_GDM_SESSION
+  # (default empty: none chosen). MOCK_NO_ACCOUNTS makes the lookup fail.
+  mock_bin busctl <<'EOF2'
+#!/bin/bash
+mock_log "busctl $*"
+case "$*" in
+*FindUserById*)
+  [[ -n "${MOCK_NO_ACCOUNTS:-}" ]] && exit 1
+  echo 'o "/org/freedesktop/Accounts/User1000"' ;;
+*get-property*) echo "s \"${MOCK_GDM_SESSION:-}\"" ;;
+esac
+exit 0
+EOF2
+  unset MOCK_GDM_SESSION MOCK_NO_ACCOUNTS
   [[ "$dm" != "ABSENT" ]] && echo "$dm" >"$MOCK_DIR/default-display-manager"
   if [[ "$have_cinnamon" == "yes" ]]; then
     printf '#!/bin/bash\n' >"$MOCK_DIR/cinnamon-session"
@@ -161,6 +177,48 @@ CALLS=$(cat "$MOCK_CALLS")
 assert_eq "no cinnamon-session: exits 0" "0" "$EXIT_CODE"
 assert_eq "no cinnamon-session: nothing called" "" "$CALLS"
 assert_eq "no cinnamon-session: no drop-in" "no" "$([[ -f "$MOCK_DIR/$DROPIN" ]] && echo yes || echo no)"
+mock_cleanup
+
+SET_SESSION="sudo busctl --system call org.freedesktop.Accounts /org/freedesktop/Accounts/User1000 org.freedesktop.Accounts.User SetSession s cinnamon"
+
+# Scenario 8: GDM (Ubuntu), no session remembered yet -> the user's session
+# set to Cinnamon through AccountsService (without it, Ubuntu's GDM kept
+# starting GNOME after the install)
+setup "/usr/sbin/gdm3" CINNAMON yes no
+EXIT_CODE=$(run_script)
+CALLS=$(cat "$MOCK_CALLS")
+assert_eq "GDM, no session yet: exits 0" "0" "$EXIT_CODE"
+assert_contains "GDM, no session yet: looks the user up by uid" "$CALLS" "FindUserById x $(id -u)"
+assert_contains "GDM, no session yet: sets Cinnamon via sudo" "$CALLS" "$SET_SESSION"
+assert_contains "GDM, no session yet: headline" "$CALLS" "ohmydebn-headline Setting Cinnamon as your login session"
+mock_cleanup
+
+# Scenario 9: GDM, the user already chose a session (GNOME, or Cinnamon on
+# an update) -> left alone
+for chosen in ubuntu cinnamon; do
+  setup "/usr/sbin/gdm3" CINNAMON yes no
+  export MOCK_GDM_SESSION=$chosen
+  EXIT_CODE=$(run_script)
+  CALLS=$(cat "$MOCK_CALLS")
+  assert_eq "GDM, $chosen chosen: exits 0" "0" "$EXIT_CODE"
+  assert_not_contains "GDM, $chosen chosen: session not changed" "$CALLS" "SetSession"
+  assert_not_contains "GDM, $chosen chosen: no sudo" "$CALLS" "sudo "
+  mock_cleanup
+done
+
+# Scenario 10: GDM, AccountsService can't be asked -> nothing set, no failure
+setup "/usr/sbin/gdm3" CINNAMON yes no
+export MOCK_NO_ACCOUNTS=1
+EXIT_CODE=$(run_script)
+CALLS=$(cat "$MOCK_CALLS")
+assert_eq "GDM, no AccountsService: exits 0" "0" "$EXIT_CODE"
+assert_not_contains "GDM, no AccountsService: session not changed" "$CALLS" "SetSession"
+mock_cleanup
+
+# Scenario 11: LightDM -> AccountsService isn't touched (LightDM has its drop-in)
+setup "/usr/sbin/lightdm" CINNAMON yes yes
+EXIT_CODE=$(run_script)
+assert_not_contains "LightDM: AccountsService not asked" "$(cat "$MOCK_CALLS")" "busctl"
 mock_cleanup
 
 test_summary

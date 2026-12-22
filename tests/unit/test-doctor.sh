@@ -699,6 +699,33 @@ assert_eq "SLiM on XFCE: exits 1" "1" "$EXIT_CODE"
 assert_contains "SLiM on XFCE: names the wrong alternative" "$OUTPUT" "FAIL - SLiM: x-session-manager alternative is cinnamon-session (is: /usr/bin/startxfce4)"
 mock_cleanup
 
+# --- GDM (Ubuntu): the user's AccountsService session is what GDM starts ---
+gdm_machine() {
+  build_machine yes
+  echo "/usr/sbin/gdm3" >"$ROOT/etc/X11/default-display-manager"
+  mock_bin busctl <<'EOF2'
+#!/bin/bash
+case "$*" in
+*FindUserById*)
+  [[ -n "${MOCK_NO_ACCOUNTS:-}" ]] && exit 1
+  echo 'o "/org/freedesktop/Accounts/User1000"' ;;
+*get-property*) echo "s \"${MOCK_GDM_SESSION:-}\"" ;;
+esac
+EOF2
+}
+gdm_machine
+run_doctor MOCK_GDM_SESSION=cinnamon
+assert_contains "GDM, Cinnamon remembered: ok" "$OUTPUT" "ok - GDM: your login session is Cinnamon (cinnamon)"
+assert_not_contains "GDM, Cinnamon remembered: no FAIL lines" "$OUTPUT" "FAIL -"
+run_doctor
+assert_eq "GDM, nothing remembered: exits 1" "1" "$EXIT_CODE"
+assert_contains "GDM, nothing remembered: says what happens and how to fix" "$OUTPUT" "FAIL - GDM: your login session is Cinnamon (none chosen, so GDM starts its default desktop"
+run_doctor MOCK_GDM_SESSION=ubuntu
+assert_contains "GDM, GNOME chosen: the user's choice, skipped" "$OUTPUT" "skip - GDM: your login session is Cinnamon (you chose ubuntu"
+run_doctor MOCK_NO_ACCOUNTS=1
+assert_contains "GDM, no AccountsService: skipped" "$OUTPUT" "skip - GDM: your login session is Cinnamon (AccountsService couldn't be asked)"
+mock_cleanup
+
 # --- no session bus (run over ssh): gsettings-backed checks skip rather than fail ---
 build_machine yes
 mock_bin gsettings <<'EOF2'

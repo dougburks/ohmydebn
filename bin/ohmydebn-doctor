@@ -232,7 +232,24 @@ case "$DM" in
     if [ "$XSM" = "/usr/bin/cinnamon-session" ]; then ok "x-session-manager alternative is cinnamon-session"; else fail "x-session-manager alternative is cinnamon-session" "is: $XSM"; fi
   fi
   ;;
-*) skip "display manager session default" "no SLiM/LightDM-specific check for $DM" ;;
+*/gdm3 | */gdm)
+  # GDM starts the session AccountsService remembers for the user, and
+  # GNOME (or whatever GDM's default is) when none is: OhMyDebn sets it to
+  # Cinnamon at install. Another desktop chosen in the gear menu is the
+  # user's choice, so it's noted rather than failed.
+  ACCOUNT=$(busctl --system call org.freedesktop.Accounts /org/freedesktop/Accounts org.freedesktop.Accounts FindUserById x "$(id -u)" 2>/dev/null | sed -n 's/^o "\(.*\)"$/\1/p')
+  GDM_SESSION=$([ -n "$ACCOUNT" ] && busctl --system get-property org.freedesktop.Accounts "$ACCOUNT" org.freedesktop.Accounts.User Session 2>/dev/null | sed -n 's/^s "\(.*\)"$/\1/p')
+  if [ -z "$ACCOUNT" ]; then
+    skip "GDM: your login session is Cinnamon" "AccountsService couldn't be asked"
+  elif [ -z "$GDM_SESSION" ]; then
+    fail "GDM: your login session is Cinnamon" "none chosen, so GDM starts its default desktop; pick Cinnamon from the gear menu on the login screen, or run ohmydebn-update"
+  elif [[ "$GDM_SESSION" == cinnamon* ]]; then
+    ok "GDM: your login session is Cinnamon ($GDM_SESSION)"
+  else
+    skip "GDM: your login session is Cinnamon" "you chose $GDM_SESSION in the login screen's gear menu"
+  fi
+  ;;
+*) skip "display manager session default" "no SLiM/LightDM/GDM-specific check for $DM" ;;
 esac
 # The lock screen (Appearance > Lock Screen, ohmydebn-lock-screen-set).
 # With XScreenSaver chosen, Cinnamon runs ohmydebn-lock for every lock,

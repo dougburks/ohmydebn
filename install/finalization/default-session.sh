@@ -2,7 +2,8 @@
 
 # Make Cinnamon the default login session, so a plain login after install
 # starts Cinnamon rather than whatever desktop the base image shipped
-# (XFCE on Devuan/LCOS). Two layers, because display managers differ:
+# (XFCE on Devuan/LCOS, GNOME on Ubuntu). Three layers, because display
+# managers differ:
 #
 # 1. The x-session-manager alternative. SLiM (Devuan's default login
 #    manager) has no session menu and no memory: F1 cycles sessions for a
@@ -20,21 +21,31 @@
 #    with a .BEFORE.OHMYDEBN backup of the original, shared with
 #    finalization/lightdm.sh's RPi edit.
 #
-# Neither layer touches an existing user's remembered session: someone who
-# has already logged into XFCE under LightDM picks Cinnamon once from the
-# greeter's session menu, and LightDM remembers it from then on.
+# 3. GDM's session for this user. GDM (Ubuntu, Zorin OS) reads neither of
+#    the above: it starts the session AccountsService remembers for the
+#    user, and with none remembered its own default, GNOME on Ubuntu. So
+#    after installing OhMyDebn, Ubuntu still logged into GNOME (found by
+#    the end-to-end test). When nothing is remembered yet, the installing
+#    user's session is set to Cinnamon through AccountsService, the way the
+#    greeter's session menu would set it. Other users keep GDM's default.
+#
+# No layer touches a session a user has already chosen: someone who logged
+# into XFCE under LightDM picks Cinnamon once from the greeter's session
+# menu, and LightDM remembers it from then on; under GDM, a desktop picked
+# from the gear menu is remembered the same way.
 #
 # This runs on every update and has no marker on purpose: OhMyDebn is a
-# Cinnamon desktop, so both defaults are put back to Cinnamon whenever
+# Cinnamon desktop, so the defaults are put back to Cinnamon whenever
 # they've drifted (`update-alternatives --auto x-session-manager`, or an
 # edited lightdm.conf, lasts only until the next update). Choosing another
-# desktop in the greeter's session menu, which LightDM remembers per user,
-# is the way to keep one.
+# desktop in the greeter's session menu, which both LightDM and GDM
+# remember per user, is the way to keep one.
 DEFAULT_DM_FILE=/etc/X11/default-display-manager
 CINNAMON_SESSION=/usr/bin/cinnamon-session
 LIGHTDM_DIR=/etc/lightdm
 LIGHTDM_CONF=$LIGHTDM_DIR/lightdm.conf
 LIGHTDM_DROPIN=$LIGHTDM_DIR/lightdm.conf.d/50-ohmydebn-session.conf
+ACCOUNTS=org.freedesktop.Accounts
 
 if [ -x $CINNAMON_SESSION ]; then
   CURRENT_SESSION_MANAGER=$(update-alternatives --query x-session-manager 2>/dev/null | sed -n 's/^Value: //p')
@@ -67,6 +78,19 @@ user-session=cinnamon"
         sudo cp -p "$LIGHTDM_CONF" "$LIGHTDM_CONF.BEFORE.OHMYDEBN"
       fi
       sudo sed -i -E 's/^([[:space:]]*user-session[[:space:]]*=).*/\1cinnamon/' $LIGHTDM_CONF
+    fi
+  fi
+
+  # Layer 3, GDM. busctl prints a string reply as: s "<value>", and an
+  # object path as: o "<path>". A session already chosen, or an
+  # AccountsService that can't be asked, is left alone.
+  if grep -qE '/gdm3?$' $DEFAULT_DM_FILE 2>/dev/null && command -v busctl >/dev/null 2>&1; then
+    ACCOUNT=$(busctl --system call $ACCOUNTS /org/freedesktop/Accounts $ACCOUNTS FindUserById x "$(id -u)" 2>/dev/null |
+      sed -n 's/^o "\(.*\)"$/\1/p')
+    if [ -n "$ACCOUNT" ] &&
+      [ "$(busctl --system get-property $ACCOUNTS "$ACCOUNT" $ACCOUNTS.User Session 2>/dev/null)" = 's ""' ]; then
+      /usr/share/ohmydebn/bin/ohmydebn-headline "Setting Cinnamon as your login session"
+      sudo busctl --system call $ACCOUNTS "$ACCOUNT" $ACCOUNTS.User SetSession s cinnamon
     fi
   fi
 fi

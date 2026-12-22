@@ -1,12 +1,13 @@
 #!/bin/bash
 #
-# template-ubuntu2404.sh: builds the e2e harness's Ubuntu 24.04 template, a
-# fresh Ubuntu 24.04 Desktop install (GNOME, as users start from), as
-# Proxmox VM 901 in the e2e pool. Run it as root on the Proxmox host, from
-# a copy of the whole tests/e2e folder (it reads ubuntu2404/ next to it).
-# It needs root for the same reasons as template-debian13.sh.
+# template-ubuntu.sh: builds an e2e harness template of an Ubuntu LTS
+# release, a fresh Ubuntu Desktop install (GNOME, as users start from), in
+# the e2e pool: Ubuntu 24.04 as VM 901 (tpl-ubuntu2404), 26.04 as VM 902
+# (tpl-ubuntu2604). Run it as root on the Proxmox host, from a copy of the
+# whole tests/e2e folder (it reads ubuntu/ next to it). It needs root for
+# the same reasons as template-debian13.sh.
 #
-# How: it downloads the newest 24.04 Desktop ISO, verified through Ubuntu's
+# How: it downloads the release's newest Desktop ISO, verified through Ubuntu's
 # signed SHA256SUMS (checked with sqv or gpgv against Ubuntu's keys from
 # Debian's ubuntu-keyring package), into the ISO storage, where it's kept
 # for the next build. It writes the autoinstall answers onto a small
@@ -19,22 +20,38 @@
 # turns the VM into a template. Watch it in the VM's Console in the
 # Proxmox web UI.
 #
-# Usage: template-ubuntu2404.sh <harness-ssh-public-key-file>
+# Usage: template-ubuntu.sh <24.04|26.04> <harness-ssh-public-key-file>
 #   The key is the controller's harness key (its ~/.ssh/id_ed25519.pub),
 #   which the harness uses to log into every test VM.
 #
 # Start it as a service, so it keeps going when the shell it was started
 # from closes (leaving the web UI's Shell page ends that shell, and stopped
 # a build halfway once), and follow its output from any shell:
-#   systemd-run --unit=e2e-template-ubuntu2404 --collect bash /root/e2e/template-ubuntu2404.sh /root/harness.pub
-#   journalctl -fu e2e-template-ubuntu2404
+#   systemd-run --unit=e2e-template-ubuntu2604 --collect bash /root/e2e/template-ubuntu.sh 26.04 /root/harness.pub
+#   journalctl -fu e2e-template-ubuntu2604
 #
-# To rebuild, destroy the old template first: qm destroy 901 --purge
+# To rebuild, destroy the old template first, such as: qm destroy 902 --purge
 
 set -euo pipefail
 
-VMID="${E2E_TEMPLATE_VMID:-901}"
-NAME=tpl-ubuntu2404
+if [ $# -ne 2 ]; then
+  echo "Usage: $0 <24.04|26.04> <harness-ssh-public-key-file>" >&2
+  exit 1
+fi
+RELEASE="$1"
+PUBKEY_FILE="$2"
+case "$RELEASE" in
+24.04) DEFAULT_VMID=901 ;;
+26.04) DEFAULT_VMID=902 ;;
+*)
+  echo "Unknown release '$RELEASE': this builds Ubuntu 24.04 or 26.04." >&2
+  exit 1
+  ;;
+esac
+SHORT="ubuntu${RELEASE//./}"
+
+VMID="${E2E_TEMPLATE_VMID:-$DEFAULT_VMID}"
+NAME=tpl-$SHORT
 POOL="${E2E_POOL:-e2e}"
 VM_STORAGE="${E2E_VM_STORAGE:-local-lvm}"
 ISO_STORAGE="${E2E_ISO_STORAGE:-local}"
@@ -44,19 +61,13 @@ MEMORY_MB=8192
 CORES=4
 INSTALL_TIMEOUT_MIN=120
 
-RELEASES=https://releases.ubuntu.com/24.04
+RELEASES=https://releases.ubuntu.com/$RELEASE
 KEYRING=/usr/share/keyrings/ubuntu-archive-keyring.gpg
-CIDATA_ISO=e2e-ubuntu2404-cidata.iso
+CIDATA_ISO=e2e-$SHORT-cidata.iso
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-FILES="$HERE/ubuntu2404"
-WORK=/root/e2e-images/ubuntu2404
-
-if [ $# -ne 1 ]; then
-  echo "Usage: $0 <harness-ssh-public-key-file>" >&2
-  exit 1
-fi
-PUBKEY_FILE="$1"
+FILES="$HERE/ubuntu"
+WORK=/root/e2e-images/$SHORT
 
 [ "$(id -u)" -eq 0 ] || { echo "Run this as root on the Proxmox host." >&2; exit 1; }
 for cmd in qm pvesm genisoimage openssl curl sha256sum base64 mount; do
@@ -88,7 +99,7 @@ step() { echo; echo "==> $*"; }
 
 # --- Download and verify the ISO ---------------------------------------------
 
-step "Ubuntu 24.04 Desktop ISO, verified against Ubuntu's signed checksums"
+step "Ubuntu $RELEASE Desktop ISO, verified against Ubuntu's signed checksums"
 mkdir -p "$WORK"
 cd "$WORK"
 rm -f SHA256SUMS SHA256SUMS.gpg
@@ -97,8 +108,8 @@ verify_sums || { echo "Ubuntu's SHA256SUMS signature didn't verify against $KEYR
 echo "SHA256SUMS signature OK"
 
 # The newest point release's desktop ISO; lines read "<hash> *<file>".
-ISO=$(sed -n 's/^[0-9a-f]\{64\} \*\(ubuntu-24\.04[.0-9]*-desktop-amd64\.iso\)$/\1/p' SHA256SUMS | sort -V | tail -1)
-[ -n "$ISO" ] || { echo "No 24.04 desktop ISO in SHA256SUMS." >&2; exit 1; }
+ISO=$(sed -n "s/^[0-9a-f]\{64\} \*\(ubuntu-${RELEASE//./\\.}[.0-9]*-desktop-amd64\.iso\)\$/\1/p" SHA256SUMS | sort -V | tail -1)
+[ -n "$ISO" ] || { echo "No $RELEASE desktop ISO in SHA256SUMS." >&2; exit 1; }
 ISO_HASH=$(awk -v want="*$ISO" '$2 == want { print $1; exit }' SHA256SUMS)
 ISO_PATH=$(pvesm path "$ISO_STORAGE:iso/$ISO")
 if [ -f "$ISO_PATH" ] && echo "$ISO_HASH  $ISO_PATH" | sha256sum -c --quiet - 2>/dev/null; then
@@ -126,15 +137,16 @@ echo "ISO boot arguments: ${BOOT_ARGS:-none}"
 
 # A random password for the test user that nobody ever sees; autoinstall
 # only takes its hash. The SSH key without its comment, which could hold
-# anything.
+# anything. The hostname says which release a clone is.
 PASSWORD_HASH=$(openssl passwd -6 "$(head -c 32 /dev/urandom | base64)")
 AUTHORIZED_KEY=$(awk 'NR == 1 { print $1, $2 }' "$PUBKEY_FILE")
 LATE_SH_BASE64=$(base64 -w0 "$FILES/late.sh")
-# None of the three has a | in it (hash: [./0-9A-Za-z$]; key and base64:
-# [+/=0-9A-Za-z -]), so | is a safe sed delimiter.
+# None of them has a | in it (hash: [./0-9A-Za-z$]; key and base64:
+# [+/=0-9A-Za-z -]; hostname: [0-9a-z]), so | is a safe sed delimiter.
 sed -e "s|@USER_PASSWORD_HASH@|$PASSWORD_HASH|" -e "s|@AUTHORIZED_KEY@|$AUTHORIZED_KEY|" \
-  -e "s|@LATE_SH_BASE64@|$LATE_SH_BASE64|" "$FILES/autoinstall.yaml" >"$EXTRA/user-data"
-printf 'instance-id: e2e-%s\nlocal-hostname: ubuntu2404\n' "$VMID" >"$EXTRA/meta-data"
+  -e "s|@LATE_SH_BASE64@|$LATE_SH_BASE64|" -e "s|@HOSTNAME@|$SHORT|" \
+  "$FILES/autoinstall.yaml" >"$EXTRA/user-data"
+printf 'instance-id: e2e-%s\nlocal-hostname: %s\n' "$VMID" "$SHORT" >"$EXTRA/meta-data"
 CIDATA_PATH=$(pvesm path "$ISO_STORAGE:iso/$CIDATA_ISO")
 genisoimage -quiet -output "$CIDATA_PATH" -volid cidata -joliet -rock "$EXTRA/user-data" "$EXTRA/meta-data"
 
@@ -143,7 +155,7 @@ genisoimage -quiet -output "$CIDATA_PATH" -volid cidata -joliet -rock "$EXTRA/us
 step "VM $VMID ($NAME) in pool $POOL"
 qm create "$VMID" \
   --name "$NAME" --pool "$POOL" \
-  --description "OhMyDebn e2e template: Ubuntu 24.04 Desktop ($ISO), built by tests/e2e/template-ubuntu2404.sh" \
+  --description "OhMyDebn e2e template: Ubuntu $RELEASE Desktop ($ISO), built by tests/e2e/template-ubuntu.sh" \
   --ostype l26 --cpu host --cores "$CORES" --memory "$MEMORY_MB" \
   --scsihw virtio-scsi-single \
   --scsi0 "$VM_STORAGE:$DISK_GB,discard=on,ssd=1" \

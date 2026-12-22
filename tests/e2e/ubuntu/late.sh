@@ -1,8 +1,8 @@
 #!/bin/sh
 #
-# late.sh: the last step of the e2e Ubuntu 24.04 template's install, run
+# late.sh: the last step of the e2e Ubuntu templates' install, run
 # inside the new system (autoinstall's late-commands, through curtin
-# in-target). template-ubuntu2404.sh carries it in autoinstall.yaml.
+# in-target). template-ubuntu.sh carries it in autoinstall.yaml.
 #
 # It turns the fresh install into a test template, as debian13/late.sh
 # does for Debian:

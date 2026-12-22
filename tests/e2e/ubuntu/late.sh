@@ -2,7 +2,8 @@
 #
 # late.sh: the last step of the e2e Ubuntu templates' install, run
 # inside the new system (autoinstall's late-commands, through curtin
-# in-target). template-ubuntu.sh carries it in autoinstall.yaml.
+# in-target). template-ubuntu.sh carries it in autoinstall.yaml. The Linux
+# Mint 22 template runs it too, from mint22/finish.sh.
 #
 # It turns the fresh install into a test template, as debian13/late.sh
 # does for Debian:
@@ -11,8 +12,9 @@
 #     its SSH key comes from autoinstall's ssh section
 #   - the test user is logged in automatically, so each clone boots
 #     straight into a desktop session the harness can check: by GDM, which
-#     Ubuntu Desktop uses, and by LightDM too, in case installing OhMyDebn
-#     (whose Cinnamon desktop comes with LightDM) makes it the login manager
+#     Ubuntu Desktop uses, and by LightDM, which Mint uses, and which
+#     installing OhMyDebn (whose Cinnamon comes with LightDM) could make
+#     Ubuntu's login manager
 #   - no machine ID and no SSH host keys, so every clone makes its own on
 #     first boot instead of sharing the template's
 

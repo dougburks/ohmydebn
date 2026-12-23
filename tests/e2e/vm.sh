@@ -236,7 +236,9 @@ e2e_reboot() {
   local boot now ip t
   boot=$(guest 'cat /proc/sys/kernel/random/boot_id') || e2e_die "lost SSH to VM $VMID before the reboot"
   say "Rebooting VM $VMID"
-  guest 'sudo systemctl reboot' 2>/dev/null || true
+  # reboot, not systemctl reboot: Devuan has no systemd, and with systemd
+  # reboot is systemctl's.
+  guest 'sudo reboot' 2>/dev/null || true
   for ((t = 0; t < 300; t += 5)); do
     sleep 5
     if now=$(guest 'cat /proc/sys/kernel/random/boot_id' 2>/dev/null); then
@@ -263,14 +265,17 @@ e2e_check_desktop() {
     pass "the desktop is running for e2e ($desktop)"
   else
     if [ "$want" = cinnamon ]; then fail "Cinnamon isn't running for e2e"; else fail "no desktop is running for e2e"; fi
-    guest 'loginctl list-sessions; systemctl status display-manager --no-pager' || true
+    guest 'loginctl list-sessions; systemctl status display-manager --no-pager 2>/dev/null ||
+      ps -eo pid,args | grep -E "slim|lightdm|gdm|sddm" | grep -v grep' || true
     return 0
   fi
   # The harness's own SSH login is a user session too (type tty), and
   # loginctl may list it first (it did on Mint), so only an X11 or Wayland
-  # session counts.
+  # session counts. SLiM (Devuan) marks its own login screen's session as a
+  # greeter, and the desktop it starts after logging in carries on in that
+  # same session, so a greeter-class session of e2e's is its desktop.
   type=$(guest 'for s in $(loginctl list-sessions --no-legend | awk "\$3==\"e2e\" {print \$1}"); do
-    [ "$(loginctl show-session "$s" -p Class --value)" = user ] || continue
+    case "$(loginctl show-session "$s" -p Class --value)" in user | greeter) ;; *) continue ;; esac
     t=$(loginctl show-session "$s" -p Type --value)
     case "$t" in x11 | wayland) echo "$t" && break ;; esac; done' || true)
   if [ -n "$type" ]; then
@@ -308,9 +313,14 @@ done" || true)
 }
 
 # e2e_save_journal <name>: this boot's journal, and its errors alone.
+# Without systemd (Devuan) there's no journal: the system log stands in
+# for it, all of it rather than this boot's, and its lines that report an
+# error or a failure for the errors.
 e2e_save_journal() {
-  guest 'journalctl -b --no-pager' >"$RESULTS/$1-journal.txt" 2>&1 || true
-  guest 'journalctl -b -p err --no-pager -q' >"$RESULTS/$1-errors.txt" 2>&1 || true
+  guest 'if command -v journalctl >/dev/null; then journalctl -b --no-pager
+    else sudo cat /var/log/syslog; fi' >"$RESULTS/$1-journal.txt" 2>&1 || true
+  guest 'if command -v journalctl >/dev/null; then journalctl -b -p err --no-pager -q
+    else sudo grep -iE "error|fail" /var/log/syslog; fi' >"$RESULTS/$1-errors.txt" 2>&1 || true
   say "Journal: $RESULTS/$1-journal.txt ($(wc -l <"$RESULTS/$1-errors.txt") error lines in $1-errors.txt)"
 }
 

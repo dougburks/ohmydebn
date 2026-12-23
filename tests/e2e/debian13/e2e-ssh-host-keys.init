@@ -1,0 +1,26 @@
+#!/bin/sh
+# Installed by the e2e template's late.sh on a system without systemd
+# (Devuan): the template has no SSH host keys, so each clone generates its
+# own before sshd starts. e2e-ssh-host-keys.service does this under
+# systemd.
+### BEGIN INIT INFO
+# Provides:          e2e-ssh-host-keys
+# Required-Start:    $local_fs
+# Required-Stop:
+# X-Start-Before:    ssh
+# Default-Start:     2 3 4 5
+# Default-Stop:
+# Short-Description: Generate SSH host keys for this test VM
+### END INIT INFO
+
+case "$1" in
+start)
+  [ -e /etc/ssh/ssh_host_ed25519_key ] || /usr/bin/ssh-keygen -A
+  ;;
+stop | restart | force-reload | status) ;;
+*)
+  echo "Usage: $0 start" >&2
+  exit 3
+  ;;
+esac
+exit 0

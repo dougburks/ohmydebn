@@ -51,6 +51,12 @@ mock_log "gdbus $*"
 exit "${MOCK_GDBUS_EXIT:-0}"
 GDBUS
   sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g; s#/usr/bin/cinnamon#$MOCK_BIN/cinnamon#g; s#/etc/lightdm/lightdm.conf#$MOCK_DIR/lightdm.conf#g" "$SCRIPT" >"$MOCK_DIR/finale-patched.sh"
+  # The real LightDM settings reader, over a scratch root whose
+  # lightdm.conf is the one the scenarios write, plus any drop-ins they add.
+  cp "$REPO_ROOT/bin/ohmydebn-lightdm-setting" "$MOCK_BIN/"
+  mkdir -p "$MOCK_DIR/root/etc/lightdm/lightdm.conf.d"
+  ln -s "$MOCK_DIR/lightdm.conf" "$MOCK_DIR/root/etc/lightdm/lightdm.conf"
+  export OHMYDEBN_LIGHTDM_ROOT="$MOCK_DIR/root"
 }
 
 run_script() {
@@ -188,6 +194,27 @@ OUT=$(HOME="$SCRATCH_HOME" USER=pi PATH="$(mock_path)" XDG_CURRENT_DESKTOP=labwc
 assert_contains "autologin into Cinnamon: reboot advice" "$(cat "$MOCK_CALLS")" "Reboot to start Cinnamon"
 assert_not_contains "autologin into Cinnamon: no log-out advice" "$(cat "$MOCK_CALLS")" "Log out and select Cinnamon"
 assert_contains "autologin into Cinnamon: names the current desktop" "$OUT" "You're currently running labwc:wlroots."
+rm -rf "$SCRATCH_HOME"
+mock_cleanup
+
+# Scenario 7a: Parrot's VM image: a drop-in logs this user into Plasma, and
+# OhMyDebn's later drop-in switches the session to Cinnamon -> reboot.
+mock_init
+setup_mocks
+SCRATCH_HOME=$(mktemp -d)
+mkdir -p "$SCRATCH_HOME/.local/state" && touch "$SCRATCH_HOME/.local/state/ohmydebn"
+printf '[Seat:*]\ngreeter-hide-users=false\n' >"$MOCK_DIR/lightdm.conf"
+printf '[Seat:*]\nautologin-user=user\nautologin-session=plasma\n' >"$MOCK_DIR/root/etc/lightdm/lightdm.conf.d/50-autologin.conf"
+printf '[Seat:*]\nautologin-session=cinnamon\n' >"$MOCK_DIR/root/etc/lightdm/lightdm.conf.d/99-ohmydebn-autologin-session.conf"
+HOME="$SCRATCH_HOME" USER=user PATH="$(mock_path)" XDG_CURRENT_DESKTOP=KDE MOCK_CINNAMON_RUNNING=false \
+  bash -eu "$MOCK_DIR/finale-patched.sh" </dev/null >/dev/null 2>&1
+assert_contains "autologin set in drop-ins: reboot advice" "$(cat "$MOCK_CALLS")" "Reboot to start Cinnamon"
+# Without OhMyDebn's drop-in, autologin still starts Plasma: log out and pick.
+: >"$MOCK_CALLS"
+rm "$MOCK_DIR/root/etc/lightdm/lightdm.conf.d/99-ohmydebn-autologin-session.conf"
+HOME="$SCRATCH_HOME" USER=user PATH="$(mock_path)" XDG_CURRENT_DESKTOP=KDE MOCK_CINNAMON_RUNNING=false \
+  bash -eu "$MOCK_DIR/finale-patched.sh" </dev/null >/dev/null 2>&1
+assert_contains "autologin into Plasma: log-out advice" "$(cat "$MOCK_CALLS")" "Log out and select Cinnamon"
 rm -rf "$SCRATCH_HOME"
 mock_cleanup
 

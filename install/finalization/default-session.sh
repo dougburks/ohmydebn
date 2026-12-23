@@ -21,6 +21,20 @@
 #    with a .BEFORE.OHMYDEBN backup of the original, shared with
 #    finalization/lightdm.sh's RPi edit.
 #
+# 2b. LightDM's autologin-session. With automatic login, LightDM starts
+#    the session autologin-session names, whatever user-session says, so
+#    the drop-in above changes nothing there. Parrot's VM image ships a
+#    drop-in that logs its user straight into Plasma, and after installing
+#    OhMyDebn every boot still started Plasma (found by the end-to-end
+#    test). Once per machine, another desktop named there becomes
+#    Cinnamon: by a drop-in of OhMyDebn's that LightDM reads after the
+#    other drop-ins, or, when lightdm.conf is what names it (lightdm.conf
+#    is read last), by editing that line, as for user-session above. The
+#    other drop-in isn't edited: it may belong to a package, and dpkg would
+#    then stop an upgrade of it to ask about the change. Once only, so
+#    someone who later sets their automatic login to another desktop keeps
+#    it; deleting the drop-in undoes it.
+#
 # 3. GDM's session for this user. GDM (Ubuntu, Zorin OS) reads neither of
 #    the above: it starts the session AccountsService remembers for the
 #    user, and with none remembered its own default, GNOME on Ubuntu. So
@@ -29,7 +43,7 @@
 #    user's session is set to Cinnamon through AccountsService, the way the
 #    greeter's session menu would set it. Other users keep GDM's default.
 #
-# No layer touches a session a user has already chosen: someone who logged
+# Apart from 2b, no layer touches a session a user has already chosen: someone who logged
 # into XFCE under LightDM picks Cinnamon once from the greeter's session
 # menu, and LightDM remembers it from then on; under GDM, a desktop picked
 # from the gear menu is remembered the same way.
@@ -45,6 +59,10 @@ CINNAMON_SESSION=/usr/bin/cinnamon-session
 LIGHTDM_DIR=/etc/lightdm
 LIGHTDM_CONF=$LIGHTDM_DIR/lightdm.conf
 LIGHTDM_DROPIN=$LIGHTDM_DIR/lightdm.conf.d/50-ohmydebn-session.conf
+LIGHTDM_AUTOLOGIN_DROPIN=$LIGHTDM_DIR/lightdm.conf.d/99-ohmydebn-autologin-session.conf
+LIGHTDM_STATE_DIR=/var/lib/ohmydebn
+LIGHTDM_AUTOLOGIN_STATE=$LIGHTDM_STATE_DIR/lightdm-autologin-session
+LIGHTDM_SETTING=/usr/share/ohmydebn/bin/ohmydebn-lightdm-setting
 ACCOUNTS=org.freedesktop.Accounts
 
 if [ -x $CINNAMON_SESSION ]; then
@@ -78,6 +96,32 @@ user-session=cinnamon"
         sudo cp -p "$LIGHTDM_CONF" "$LIGHTDM_CONF.BEFORE.OHMYDEBN"
       fi
       sudo sed -i -E 's/^([[:space:]]*user-session[[:space:]]*=).*/\1cinnamon/' $LIGHTDM_CONF
+    fi
+
+    # Layer 2b, once per machine.
+    if [ ! -f $LIGHTDM_AUTOLOGIN_STATE ]; then
+      AUTOLOGIN_SESSION=$($LIGHTDM_SETTING autologin-session || true)
+      if [ -n "$AUTOLOGIN_SESSION" ] && [ "$AUTOLOGIN_SESSION" != cinnamon ]; then
+        AUTOLOGIN_FILE=$($LIGHTDM_SETTING --file autologin-session || true)
+        /usr/share/ohmydebn/bin/ohmydebn-headline "Setting Cinnamon as LightDM's automatic login session"
+        echo "LightDM's automatic login started $AUTOLOGIN_SESSION (set in $AUTOLOGIN_FILE)."
+        if [ "$AUTOLOGIN_FILE" = "$LIGHTDM_CONF" ]; then
+          if [ ! -e "$LIGHTDM_CONF.BEFORE.OHMYDEBN" ]; then
+            sudo cp -p "$LIGHTDM_CONF" "$LIGHTDM_CONF.BEFORE.OHMYDEBN"
+          fi
+          sudo sed -i -E 's/^([[:space:]]*autologin-session[[:space:]]*=).*/\1cinnamon/' $LIGHTDM_CONF
+        else
+          sudo mkdir -p "$(dirname $LIGHTDM_AUTOLOGIN_DROPIN)"
+          printf '[Seat:*]\nautologin-session=cinnamon\n' | sudo tee $LIGHTDM_AUTOLOGIN_DROPIN >/dev/null
+        fi
+        if [ "$($LIGHTDM_SETTING autologin-session || true)" = cinnamon ]; then
+          echo "It starts Cinnamon from the next boot."
+        else
+          echo "It still doesn't start Cinnamon: change autologin-session to cinnamon in $($LIGHTDM_SETTING --file autologin-session || true)."
+        fi
+      fi
+      sudo mkdir -p $LIGHTDM_STATE_DIR
+      sudo touch $LIGHTDM_AUTOLOGIN_STATE
     fi
   fi
 

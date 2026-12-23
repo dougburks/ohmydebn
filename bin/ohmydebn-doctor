@@ -228,6 +228,23 @@ case "$DM" in
   ;;
 */lightdm)
   check "LightDM: OhMyDebn user-session drop-in present" test -f "$SYSROOT/etc/lightdm/lightdm.conf.d/50-ohmydebn-session.conf"
+  # Automatic login starts the session LightDM's autologin-session names,
+  # whatever the drop-in says. OhMyDebn makes it Cinnamon once per machine;
+  # another desktop there since is the user's choice, so it's noted rather
+  # than failed, with the file to change.
+  LIGHTDM_SETTING="$OHMYDEBN/bin/ohmydebn-lightdm-setting"
+  if [ -x "$LIGHTDM_SETTING" ] &&
+    [ "$(OHMYDEBN_LIGHTDM_ROOT="$SYSROOT" "$LIGHTDM_SETTING" autologin-user 2>/dev/null || true)" = "$(id -un)" ]; then
+    AUTOLOGIN_SESSION=$(OHMYDEBN_LIGHTDM_ROOT="$SYSROOT" "$LIGHTDM_SETTING" autologin-session 2>/dev/null || true)
+    case "$AUTOLOGIN_SESSION" in
+    "") ;;
+    cinnamon*) ok "LightDM: automatic login starts Cinnamon ($AUTOLOGIN_SESSION)" ;;
+    *)
+      AUTOLOGIN_FILE=$(OHMYDEBN_LIGHTDM_ROOT="$SYSROOT" "$LIGHTDM_SETTING" --file autologin-session 2>/dev/null || true)
+      skip "LightDM: automatic login starts Cinnamon" "it starts $AUTOLOGIN_SESSION, set in ${AUTOLOGIN_FILE#"$SYSROOT"}"
+      ;;
+    esac
+  fi
   if [ -n "$XSM" ]; then
     if [ "$XSM" = "/usr/bin/cinnamon-session" ]; then ok "x-session-manager alternative is cinnamon-session"; else fail "x-session-manager alternative is cinnamon-session" "is: $XSM"; fi
   fi

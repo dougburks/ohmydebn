@@ -66,13 +66,16 @@ fi
 # when it starts and the login screen offers no session to pick: Raspberry
 # Pi OS's pi-greeter, whose lightdm.conf finalization/lightdm.sh has just
 # pointed at Cinnamon (seen on Raspberry Pi OS for x86 with autologin
-# off), and a LightDM set to log this user straight into Cinnamon.
+# off), and a LightDM set to log this user straight into Cinnamon, in
+# lightdm.conf or a drop-in (as default-session.sh does when the system
+# came set to log into another desktop).
 LIGHTDM_CONF=/etc/lightdm/lightdm.conf
+LIGHTDM_SETTING=/usr/share/ohmydebn/bin/ohmydebn-lightdm-setting
 if [ -n "${XDG_CURRENT_DESKTOP:-}" ] && [ "$XDG_CURRENT_DESKTOP" != "X-Cinnamon" ]; then
   echo
   if grep -qE '^[[:space:]]*greeter-session[[:space:]]*=[[:space:]]*pi-greeter' $LIGHTDM_CONF 2>/dev/null || {
-    grep -qE "^[[:space:]]*autologin-user[[:space:]]*=[[:space:]]*${USER:-$(id -un)}[[:space:]]*$" $LIGHTDM_CONF 2>/dev/null &&
-      grep -qE '^[[:space:]]*autologin-session[[:space:]]*=[[:space:]]*cinnamon[[:space:]]*$' $LIGHTDM_CONF
+    [ "$($LIGHTDM_SETTING autologin-user 2>/dev/null || true)" = "${USER:-$(id -un)}" ] &&
+      [ "$($LIGHTDM_SETTING autologin-session 2>/dev/null || true)" = cinnamon ]
   }; then
     /usr/share/ohmydebn/bin/ohmydebn-headline "Reboot to start Cinnamon"
     echo "You're currently running $XDG_CURRENT_DESKTOP."

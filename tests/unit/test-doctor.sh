@@ -46,6 +46,7 @@ build_machine() {
   : >"$ROOT/etc/apt/sources.list.d/ohmydebn.sources"; echo key >"$ROOT/usr/share/keyrings/ohmydebn-keyring.gpg"
   echo "/usr/sbin/lightdm" >"$ROOT/etc/X11/default-display-manager"
   : >"$ROOT/etc/lightdm/lightdm.conf.d/50-ohmydebn-session.conf"
+  cp "$REPO_ROOT/bin/ohmydebn-lightdm-setting" "$OMD/bin/"
   : >"$ROOT/usr/share/cinnamon/extensions/gTile@OhMyDebn/metadata.json"
   : >"$H/.local/state/ohmydebn"; : >"$H/.local/state/ohmydebn-config/zshrc-20260116"
   echo hackerman >"$H/.config/ohmydebn/current/theme.name"
@@ -697,6 +698,23 @@ echo "/usr/bin/slim" >"$ROOT/etc/X11/default-display-manager"
 run_doctor MOCK_XSM=/usr/bin/startxfce4
 assert_eq "SLiM on XFCE: exits 1" "1" "$EXIT_CODE"
 assert_contains "SLiM on XFCE: names the wrong alternative" "$OUTPUT" "FAIL - SLiM: x-session-manager alternative is cinnamon-session (is: /usr/bin/startxfce4)"
+mock_cleanup
+
+# --- LightDM automatic login: the session it starts ---
+build_machine yes
+run_doctor
+assert_not_contains "LightDM, no automatic login: no autologin line" "$OUTPUT" "automatic login"
+printf '[Seat:*]\nautologin-user=%s\nautologin-session=plasma\n' "$(id -un)" >"$ROOT/etc/lightdm/lightdm.conf.d/50-autologin.conf"
+run_doctor
+assert_contains "LightDM, autologin into Plasma: noted with the file" "$OUTPUT" \
+  "skip - LightDM: automatic login starts Cinnamon (it starts plasma, set in /etc/lightdm/lightdm.conf.d/50-autologin.conf)"
+printf '[Seat:*]\nautologin-session=cinnamon\n' >"$ROOT/etc/lightdm/lightdm.conf.d/99-ohmydebn-autologin-session.conf"
+run_doctor
+assert_contains "LightDM, OhMyDebn's drop-in: ok" "$OUTPUT" "ok - LightDM: automatic login starts Cinnamon (cinnamon)"
+printf '[Seat:*]\nautologin-user=someone-else\nautologin-session=plasma\n' >"$ROOT/etc/lightdm/lightdm.conf.d/50-autologin.conf"
+rm "$ROOT/etc/lightdm/lightdm.conf.d/99-ohmydebn-autologin-session.conf"
+run_doctor
+assert_not_contains "LightDM, autologin for someone else: no autologin line" "$OUTPUT" "automatic login"
 mock_cleanup
 
 # --- GDM (Ubuntu): the user's AccountsService session is what GDM starts ---

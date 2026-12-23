@@ -182,6 +182,7 @@ cp "$FILES/e2e-install.service" "$FILES/install.sh" "$FILES/install.py" \
   "$HERE/mint22/finish.sh" "$HERE/ubuntu/late.sh" "$EXTRA/e2e/"
 awk 'NR == 1 { print $1, $2 }' "$PUBKEY_FILE" >"$EXTRA/e2e/authorized_keys"
 echo "$SESSION" >"$EXTRA/e2e/session"
+echo mint27 >"$EXTRA/e2e/hostname"
 # The kernel unpacks concatenated cpio archives in order, so appending one
 # with the extra files adds them to the live system's initrd unchanged.
 (cd "$EXTRA" && find . | cpio --quiet -H newc -o | gzip -9) >"$WORK/extra.gz"

@@ -2,11 +2,11 @@
 #
 # finish.sh: the e2e Linux Mint templates' last install step, run in the
 # live system once the new system is installed at /target: for Mint 22 by
-# Ubiquity (ubiquity/success_command in preseed.cfg), for Mint 27 by
-# mint27/install.sh. The template builders put it in the initrd, with
+# Ubiquity (ubiquity/success_command in preseed.cfg), for Mint 27 and LMDE
+# 7 by mint27/install.sh. The template builders put it in the initrd, with
 # ubuntu/late.sh and the harness's SSH key, under /e2e.
 #
-# Mint's ISO has neither the SSH server nor the QEMU guest agent, so it
+# Mint's ISOs have neither the SSH server nor the QEMU guest agent, so it
 # installs both in the new system from Mint's and Ubuntu's archives, gives
 # the test user the harness's key, and then runs ubuntu/late.sh there,
 # which does the rest as for Ubuntu (passwordless sudo, LightDM autologin,
@@ -20,14 +20,24 @@ U=e2e
 exec >>"$T/var/log/e2e-finish.log" 2>&1
 set -x
 
-# The new system needs the live one's devices, and its /run for name
-# resolution (its resolv.conf points at systemd-resolved, there).
+# The new system needs the live one's devices, and its /run. For name
+# resolution it borrows the live system's resolv.conf while it installs:
+# the new system's own may point at a resolver that isn't running in the
+# chroot, or be empty (LMDE has no systemd-resolved). Its own goes back
+# afterwards, link or file.
 for d in dev dev/pts proc sys run; do
   mkdir -p "$T/$d"
   mount --bind "/$d" "$T/$d"
 done
+if [ -e "$T/etc/resolv.conf" ] || [ -L "$T/etc/resolv.conf" ]; then
+  mv "$T/etc/resolv.conf" "$T/etc/resolv.conf.e2e"
+fi
+cp -L /etc/resolv.conf "$T/etc/resolv.conf"
 cleanup() {
-  rm -f "$T/usr/sbin/policy-rc.d" "$T/root/e2e-late.sh"
+  rm -f "$T/usr/sbin/policy-rc.d" "$T/root/e2e-late.sh" "$T/etc/resolv.conf"
+  if [ -e "$T/etc/resolv.conf.e2e" ] || [ -L "$T/etc/resolv.conf.e2e" ]; then
+    mv "$T/etc/resolv.conf.e2e" "$T/etc/resolv.conf"
+  fi
   for d in run sys proc dev/pts dev; do umount -l "$T/$d" 2>/dev/null || true; done
 }
 trap cleanup EXIT

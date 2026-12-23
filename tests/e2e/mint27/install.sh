@@ -1,7 +1,8 @@
 #!/bin/sh
 #
-# install.sh: installs the e2e Linux Mint 27 template, run at boot in the
-# live system by e2e-install.service, which casper-bottom-e2e enables. install.py installs Mint with
+# install.sh: installs an e2e Linux Mint 27 or LMDE 7 template, run at boot
+# in the live system by e2e-install.service, which casper-bottom-e2e
+# enables. install.py installs Mint with
 # live-installer's own engine; mint22/finish.sh (finish.sh here) then
 # readies the new system for the harness as for Mint 22, and the test
 # user's desktop session is chosen (X11 or Wayland, from the session file
@@ -18,7 +19,7 @@ T=/target
 
 install() {
   set -eu
-  echo "e2e: installing Linux Mint with live-installer's engine"
+  echo "e2e: installing with live-installer's engine"
   python3 -u -OO /e2e/install.py
   ROOT=$(cat /run/e2e-root)
   echo "e2e: readying the new system on $ROOT"

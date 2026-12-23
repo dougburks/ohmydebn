@@ -89,7 +89,7 @@ CURRENT=$(guest '/usr/share/ohmydebn/bin/ohmydebn-channel --current' || true)
 [ "$CURRENT" = testing ] && pass "the machine follows the testing repo" ||
   fail "ohmydebn-channel --current says '$CURRENT', not testing"
 
-e2e_run_in_session update 90 '/usr/share/ohmydebn/bin/ohmydebn-update --yes'
+e2e_run_in_session update 90 '/usr/share/ohmydebn/bin/ohmydebn-update --yes' answer
 e2e_check_package testing
 if [ -n "$PKG_VERSION" ] && [ -n "$STABLE_VERSION" ]; then
   if [ "$PKG_VERSION" = "$STABLE_VERSION" ]; then

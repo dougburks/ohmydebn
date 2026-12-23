@@ -432,22 +432,39 @@ EOF" || e2e_die "couldn't set up the $1 repo and its checked key"
   pass "$1 repo set up, with OhMyDebn's key checked against install.sh's fingerprint"
 }
 
-# e2e_run_in_session <name> <timeout minutes> <command>: runs the command
-# (in e2e's home) detached from SSH, in the desktop session's environment,
-# printing the installer's stages as they start. Its output goes to
-# <name>.log in the results. Sets RUN_STATUS to its exit status (124: timed
-# out) and records a pass or a fail.
+# e2e_run_in_session <name> <timeout minutes> <command> [answer]: runs the
+# command (in e2e's home) detached from SSH, in the desktop session's
+# environment, printing the installer's stages as they start. Its output
+# goes to <name>.log in the results. Sets RUN_STATUS to its exit status
+# (124: timed out) and records a pass or a fail.
+#
+# With "answer", a question the command stops at gets its default answer,
+# as a user pressing Enter would. ohmydebn-update runs under script, in a
+# terminal, and a package may ask there (ucf, about a config file the
+# system came with modified, on Parrot's image); the update window shows
+# its user that terminal to answer in. The command's input is then a FIFO
+# the harness can write to, held open so the command never sees it end.
+# When the log hasn't grown for 4 minutes and ends in a question, Enter
+# goes in, once per question, logged as "Answered with the default", which
+# run.sh lists under its table. Without "answer" the input stays
+# /dev/null: install.sh reads it directly, and a FIFO would make a read
+# that now ends at once wait for good.
+ANSWER_STALL=240
 e2e_run_in_session() {
-  local name="$1" timeout="$2" command="$3" t now last=""
+  local name="$1" timeout="$2" command="$3" answer="${4:-}" t now last="" input="</dev/null"
+  local size last_size="" still=0 question answered=""
+  [ "$answer" = answer ] && input="<&3"
   guest "cat >e2e-run-$name.sh <<'EOF'
 #!/bin/bash
 unset SSH_CLIENT SSH_CONNECTION SSH_TTY SSH_AUTH_SOCK
 $E2E_SESSION_ENV
 e2e_session_env || { echo 98 >e2e-$name.status; exit; }
-timeout ${timeout}m $command >e2e-$name.log 2>&1 </dev/null
+[ ! -p e2e-$name.in ] || exec 3<>e2e-$name.in
+timeout ${timeout}m $command >e2e-$name.log 2>&1 $input
 echo \$? >e2e-$name.status.new && mv e2e-$name.status.new e2e-$name.status
 EOF
-rm -f e2e-$name.status e2e-$name.log"
+rm -f e2e-$name.status e2e-$name.log e2e-$name.in
+[ '$answer' != answer ] || mkfifo e2e-$name.in"
   say "Running $command (up to $timeout minutes)"
   say "Follow it with: ssh -i $SSH_KEY e2e@$IP tail -f e2e-$name.log"
   guest "setsid -f bash e2e-run-$name.sh >/dev/null 2>&1" || e2e_die "couldn't start $command"
@@ -463,6 +480,32 @@ rm -f e2e-$name.status e2e-$name.log"
       say "  $now"
       last="$now"
     fi
+    [ "$answer" = answer ] || continue
+    size=$(guest "stat -c %s e2e-$name.log 2>/dev/null" || true)
+    if [ "$size" != "$last_size" ]; then
+      last_size=$size
+      still=0
+      continue
+    fi
+    still=$((still + 30))
+    [ "$still" -ge "$ANSWER_STALL" ] || continue
+    # The log's last line, without the terminal's colors and carriage
+    # returns: a question ends in "?" (dpkg's "[default=N] ?"), or in "?"
+    # and the default answer, which debconf's text mode puts after it to
+    # edit ("...php.ini? 2"), or in a choice in brackets ("[Y/n]").
+    question=$(guest "tail -c 2000 e2e-$name.log | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/\r/\n/g' |
+      grep -v '^[[:space:]]*\$' | tail -1" || true)
+    printf '%s\n' "$question" | grep -qE '\?[[:space:]]*[^[:space:]]{0,20}[[:space:]]*$|\[[^]]*/[^]]*\][[:space:]]*:?[[:space:]]*$' || continue
+    if [ "$question" = "$answered" ]; then
+      # Enter didn't move it on: say so once, and leave it to the timeout.
+      [ "$still" -eq $((ANSWER_STALL * 2)) ] &&
+        fail "still stopped at a question after answering it with the default: $question"
+      continue
+    fi
+    guest "printf '\\n' >e2e-$name.in" || continue
+    say "Answered with the default (Enter): $question"
+    answered=$question
+    still=0
   done
   scp -q "${SSH_OPTS[@]}" "e2e@$IP:e2e-$name.log" "$RESULTS/$name.log" || true
 

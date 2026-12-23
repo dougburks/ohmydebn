@@ -176,6 +176,15 @@ done
     printf "%-8s %-${W}s %-6s %4dm%02ds  %s\n" "$test" "$(name_of "$id")" "$result" \
       $((ELAPSED[$job] / 60)) $((ELAPSED[$job] % 60)) "$([ "$result" = pass ] || problems_of "$test-$id")"
   done
+  # Questions a test answered with the default (e2e_run_in_session): not
+  # failures, but worth a look, since users get them too.
+  answers=$(cd "$RUN_DIR" && grep -H -E '^\[ *[0-9]+s\] Answered with the default' -- */log.txt 2>/dev/null |
+    sed -E 's#^([^/]*)/log.txt:\[ *[0-9]+s\] Answered with the default \(Enter\): #  \1: #' | cut -c1-120 || true)
+  if [ -n "$answers" ]; then
+    echo
+    echo "Questions answered with their default:"
+    echo "$answers"
+  fi
   echo
   if [ "$FAILED" = 0 ]; then
     echo "All ${#JOB_LIST[@]} tests passed."

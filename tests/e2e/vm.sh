@@ -138,7 +138,7 @@ guest() { ssh "${SSH_OPTS[@]}" "e2e@$IP" "$@" </dev/null; }
 # ships (GNOME on Ubuntu). It fails if no desktop is running.
 E2E_SESSION_ENV='e2e_session_env() {
   local p pid=""
-  for p in cinnamon gnome-shell cosmic-session xfce4-session; do
+  for p in cinnamon gnome-shell cosmic-session xfce4-session plasmashell; do
     pid=$(pgrep -u e2e -xo "$p") && break
   done
   [ -n "$pid" ] || { echo "No desktop session is running for e2e" >&2; return 97; }
@@ -255,7 +255,7 @@ e2e_reboot() {
 # Cinnamon, otherwise whatever desktop the template ships. Prints the
 # session type (x11 or wayland) to the log.
 e2e_check_desktop() {
-  local want="${1:-}" desktops="cinnamon gnome-shell cosmic-session xfce4-session" desktop type
+  local want="${1:-}" desktops="cinnamon gnome-shell cosmic-session xfce4-session plasmashell" desktop type
   [ "$want" = cinnamon ] && desktops=cinnamon
   say "Waiting for ${want:+Cinnamon, }the desktop (up to 3 minutes)"
   if wait_for 180 guest "for p in $desktops; do pgrep -u e2e -x \$p && exit; done; exit 1"; then

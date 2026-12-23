@@ -185,6 +185,17 @@ done
     echo "Questions answered with their default:"
     echo "$answers"
   fi
+  # Boots retried after the known Mesa crash (e2e_settle_desktop): not
+  # OhMyDebn's, but counted, in case it gets more frequent or turns up on
+  # another distro.
+  retries=$(cd "$RUN_DIR" && grep -H -E '^\[ *[0-9]+s\] (Retried after a known crash|The known crash happened again)' -- */log.txt 2>/dev/null |
+    sed -E -e 's#^([^/]*)/log.txt:\[ *[0-9]+s\] Retried after.*#  \1: rebooted once more#' \
+      -e 's#^([^/]*)/log.txt:\[ *[0-9]+s\] The known crash happened again.*#  \1: crashed again after that reboot#' || true)
+  if [ -n "$retries" ]; then
+    echo
+    echo "Boots retried after Cinnamon's known Mesa crash:"
+    echo "$retries"
+  fi
   echo
   if [ "$FAILED" = 0 ]; then
     echo "All ${#JOB_LIST[@]} tests passed."

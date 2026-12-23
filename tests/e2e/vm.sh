@@ -551,13 +551,55 @@ e2e_check_package() {
   fi
 }
 
+# A known crash that isn't OhMyDebn's: Cinnamon segfaults in Mesa's
+# software renderer (llvmpipe) a few seconds after it starts, on some logins
+# in a VM without 3D acceleration. At login csd-background sets the root
+# background twice, freeing the first pixmap; Cinnamon can start drawing it
+# just before that, and Mesa 25's drisw then gets no size for the freed
+# pixmap and uses uninitialized memory as one, allocating a 3 GB image
+# whose 32-bit offsets overflow. Fixed upstream in Mesa 26.2 (commit
+# ced5ef2c); Debian 13 and Devuan 6 have 25.0.7. Seen on Devuan 6 on about
+# one login in seven.
+E2E_KNOWN_CRASH="Cinnamon crashed in Mesa's software renderer (llvmpipe), a Mesa bug fixed in 26.2"
+# How long after Cinnamon starts the crash is looked for: it came 5 seconds
+# in, every time it was seen.
+E2E_CRASH_SETTLE=15
+
+# e2e_known_crash: true if this boot has the known crash: a segfault in an
+# llvmpipe thread in the kernel log (which is per boot), and no Cinnamon
+# running for e2e.
+e2e_known_crash() {
+  guest 'sudo dmesg | grep -qE "llvmpipe-[0-9]+\[[0-9]+\]: segfault" && ! pgrep -u e2e -x cinnamon >/dev/null'
+}
+
+# e2e_settle_desktop: waits for Cinnamon to start and run past the point the
+# known crash comes at. If it hit this boot, reboots once more and logs
+# "Retried after a known crash", which run.sh's summary lists; a second
+# crash is logged too, and left to fail the checks that follow. A Cinnamon
+# that never starts is left to e2e_check_desktop.
+e2e_settle_desktop() {
+  wait_for 180 guest 'pgrep -u e2e -x cinnamon' >/dev/null || return 0
+  sleep "$E2E_CRASH_SETTLE"
+  e2e_known_crash || return 0
+  say "Retried after a known crash: $E2E_KNOWN_CRASH. Rebooting once more"
+  guest 'sudo dmesg | grep -E "llvmpipe-[0-9]+\[[0-9]+\]: segfault"' >"$RESULTS/known-crash-$1.txt" 2>&1 || true
+  e2e_reboot
+  wait_for 180 guest 'pgrep -u e2e -x cinnamon' >/dev/null || return 0
+  sleep "$E2E_CRASH_SETTLE"
+  if e2e_known_crash; then
+    say "The known crash happened again after the second reboot: $E2E_KNOWN_CRASH"
+  fi
+}
+
 # e2e_check_after_reboot <label>: reboots, then checks the desktop, the
 # firewall and ohmydebn-doctor (doctor-<label>.txt), takes a screenshot
-# (<label>.png), and saves the journal and OhMyDebn's own logs.
+# (<label>.png), and saves the journal and OhMyDebn's own logs. A boot that
+# hits the known Mesa crash is retried once (e2e_settle_desktop).
 e2e_check_after_reboot() {
   local label="$1"
   e2e_reboot
   pass "VM $VMID rebooted and still takes SSH from the controller"
+  e2e_settle_desktop "$label"
   e2e_check_desktop cinnamon
   guest 'sudo ufw status | head -1' | grep -q 'Status: active' &&
     pass "firewall is on" || fail "firewall is off"

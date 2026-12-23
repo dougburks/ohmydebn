@@ -1,16 +1,17 @@
 #!/bin/sh
 #
-# late.sh: the preseed's late_command for the e2e Debian 13 template. Runs
-# in the installer's environment (busybox sh, so plain POSIX sh) at the end
-# of the install, with the new system mounted at /target. Its companion
-# files sit next to it under /e2e in the initrd.
+# late.sh: the preseed's late_command for the e2e Debian 13 and Kali Linux
+# templates. Runs in the installer's environment (busybox sh, so plain
+# POSIX sh) at the end of the install, with the new system mounted at
+# /target. Its companion files sit next to it under /e2e in the initrd.
 #
 # It turns the fresh install into a test template:
 #   - the harness's SSH key for the test user, and passwordless sudo (the
 #     harness runs install.sh --yes unattended, and its sudo calls can't
 #     answer a password prompt)
 #   - LightDM logs the test user in by itself, so each clone boots straight
-#     into a Cinnamon session the harness can check
+#     into a desktop session the harness can check (Cinnamon on Debian,
+#     Xfce on Kali)
 #   - no machine ID and no SSH host keys, so every clone makes its own on
 #     first boot instead of sharing the template's
 
@@ -40,3 +41,6 @@ printf '[Seat:*]\nautologin-user=%s\nautologin-user-timeout=0\n' "$U" \
 rm -f "$T"/etc/ssh/ssh_host_*
 cp /e2e/e2e-ssh-host-keys.service "$T/etc/systemd/system/"
 in-target systemctl enable e2e-ssh-host-keys.service
+# Kali installs the SSH server without starting it at boot, as it does
+# every network service; the harness needs it. (Debian's already is.)
+in-target systemctl enable ssh.service

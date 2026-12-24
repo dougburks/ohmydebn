@@ -274,10 +274,23 @@ e2e_check_desktop() {
   # session counts. SLiM (Devuan) marks its own login screen's session as a
   # greeter, and the desktop it starts after logging in carries on in that
   # same session, so a greeter-class session of e2e's is its desktop.
-  type=$(guest 'for s in $(loginctl list-sessions --no-legend | awk "\$3==\"e2e\" {print \$1}"); do
-    case "$(loginctl show-session "$s" -p Class --value)" in user | greeter) ;; *) continue ;; esac
-    t=$(loginctl show-session "$s" -p Type --value)
-    case "$t" in x11 | wayland) echo "$t" && break ;; esac; done' || true)
+  # On MX started with SysV init, elogind keeps the sessions but loginctl
+  # is systemd's, which refuses to run without systemd, so then the
+  # sessions are read from the state files logind and elogind both keep
+  # in /run/systemd/sessions (USER=, CLASS=, TYPE=, one file a session).
+  type=$(guest 'if loginctl list-sessions >/dev/null 2>&1; then
+    for s in $(loginctl list-sessions --no-legend | awk "\$3==\"e2e\" {print \$1}"); do
+      case "$(loginctl show-session "$s" -p Class --value)" in user | greeter) ;; *) continue ;; esac
+      t=$(loginctl show-session "$s" -p Type --value)
+      case "$t" in x11 | wayland) echo "$t" && break ;; esac; done
+  else
+    for f in /run/systemd/sessions/*; do
+      case "$f" in *.ref) continue ;; esac
+      grep -qx USER=e2e "$f" || continue
+      grep -qxE "CLASS=(user|greeter)" "$f" || continue
+      t=$(sed -n "s/^TYPE=//p" "$f")
+      case "$t" in x11 | wayland) echo "$t" && break ;; esac; done
+  fi' || true)
   if [ -n "$type" ]; then
     pass "graphical login session for e2e ($type)"
   else

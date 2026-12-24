@@ -12,19 +12,29 @@
 #     answer a password prompt)
 #   - the login manager logs the test user in by itself, so each clone
 #     boots straight into a desktop session the harness can check: LightDM
-#     on Debian (Cinnamon) and Kali (Xfce), SLiM on Devuan (Xfce)
+#     on Debian (Cinnamon), Kali and MX (Xfce), SLiM on Devuan (Xfce)
 #   - no machine ID and no SSH host keys, so every clone makes its own on
 #     first boot instead of sharing the template's
 #
-# Debian and Kali boot with systemd, Devuan with SysV init, so the boot
-# steps come in both kinds, picked by whether the new system has systemd.
+# mx25/install.sh runs it too, for MX Linux 25, with the new system
+# bind-mounted at /target and an in-target that runs commands there.
+#
+# Debian and Kali boot with systemd, Devuan with SysV init, and MX with
+# either, so the boot steps come in both kinds, picked by the init the new
+# system boots: /sbin/init is a link to systemd on Debian and Kali, and on
+# MX a link to the one it was installed with (MX has systemd installed
+# either way, so systemctl being there says nothing).
 
 set -eu
 
 T=/target
 U=e2e
 SYSTEMD=""
-[ ! -x "$T/usr/bin/systemctl" ] || SYSTEMD=yes
+# (ls -l, in case the installer's busybox has no readlink: it shows a
+# link's target after "->", and a file, Devuan's init, without one.)
+case "$(ls -l "$T/sbin/init" 2>/dev/null)" in
+*'-> '*systemd*) SYSTEMD=yes ;;
+esac
 
 echo "$U ALL=(ALL) NOPASSWD:ALL" >"$T/etc/sudoers.d/e2e"
 chmod 440 "$T/etc/sudoers.d/e2e"

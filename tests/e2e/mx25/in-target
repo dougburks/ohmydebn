@@ -1,0 +1,5 @@
+#!/bin/sh
+# in-target: runs a command in the new system at /target, as Debian's
+# installer's in-target does, for debian13/late.sh when mx25/install.sh
+# runs it.
+exec chroot /target "$@"

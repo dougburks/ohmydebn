@@ -1,10 +1,12 @@
 #!/bin/sh
 #
-# e2e-install: starts the install of an e2e MX Linux 25 template, from the
-# live system's /etc/boot.d, whose scripts MX's /etc/rc.local runs at the
-# end of every boot, with SysV init or systemd (rc-local.service) alike.
-# template-mx25.sh puts it there, and the rest of the install in /e2e,
-# through the live initrd's xtra folder (see template-mx25.sh).
+# e2e-install: starts the install of an e2e MX Linux 25 or LCOS template,
+# from the live system's /etc/boot.d, whose scripts MX's and LCOS's
+# /etc/rc.local run at the end of every boot (on MX with SysV init or
+# systemd's rc-local.service alike). template-mx25.sh puts it there, and
+# the rest of the install in /e2e, through the live initrd's xtra folder;
+# template-lcos.sh through a boot script in the initrd
+# (lcos/init-bottom-e2e). /e2e/install.sh is the distro's own.
 #
 # The install takes a while, so it runs on its own: the boot goes on, and
 # rc.local returns.

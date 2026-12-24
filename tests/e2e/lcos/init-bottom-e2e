@@ -1,0 +1,25 @@
+#!/bin/sh
+#
+# init-bottom-e2e: a boot script, run in the initrd once LCOS's live
+# system is mounted at /root, that sets up the install of an e2e LCOS
+# template. template-lcos.sh adds it to the ISO's initrd, with the /e2e
+# folder, as initramfs-tools' /scripts/init-bottom/99e2e.
+#
+# It copies /e2e into the live system and puts e2e-install in its
+# /etc/boot.d, whose scripts LCOS's /etc/rc.local runs at the end of the
+# boot (LCOS starts with SysV init, so mint27/casper-bottom-e2e's systemd
+# service wouldn't run).
+
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+prereqs)
+  prereqs
+  exit 0
+  ;;
+esac
+
+cp -r /e2e /root/
+mkdir -p /root/etc/boot.d
+cp /e2e/e2e-install /root/etc/boot.d/e2e-install
+chmod 755 /root/etc/boot.d/e2e-install

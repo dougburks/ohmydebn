@@ -1,12 +1,13 @@
 #!/bin/sh
 #
 # casper-bottom-e2e: a boot script, run in the initrd once the live system
-# is mounted at /root, that sets up the install of an e2e Linux Mint 27 or
-# LMDE 7 template. The template builder adds it to the ISO's initrd, with
-# the /e2e folder, and to the ORDER list initramfs-tools runs: Mint 27's as
-# casper's /scripts/casper-bottom/99e2e, LMDE 7's (live-boot, not casper)
-# as /scripts/init-bottom/99e2e, which runs after any boot's root is
-# mounted.
+# is mounted at /root, that sets up the install of an e2e Linux Mint 27,
+# LMDE 7 or Pop!_OS 24.04 template. The template builder adds it to the
+# ISO's initrd, with the /e2e folder, and to the ORDER list
+# initramfs-tools runs: Mint 27's and Pop's as casper's
+# /scripts/casper-bottom/99e2e, LMDE 7's (live-boot, not casper) as
+# /scripts/init-bottom/99e2e, which runs after any boot's root is mounted.
+# (Pop!_OS 26.04 boots with dracut: popos/dracut-e2e.sh does this there.)
 #
 # It copies /e2e into the live system and enables e2e-install.service
 # there, which installs at boot (see install.sh). (Mint 22's template did

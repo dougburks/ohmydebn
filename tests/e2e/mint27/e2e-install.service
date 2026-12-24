@@ -1,7 +1,8 @@
-# Installs an e2e Linux Mint 27 or LMDE 7 template from its live system, at boot,
-# then powers off: see install.sh. casper-bottom-e2e enables it.
+# Installs an e2e Linux Mint 27, LMDE 7 or Pop!_OS template from its live
+# system, at boot, then powers off: see install.sh. casper-bottom-e2e
+# enables it (popos/dracut-e2e.sh on Pop!_OS 26.04).
 [Unit]
-Description=OhMyDebn e2e: install Linux Mint unattended
+Description=OhMyDebn e2e: install the template unattended
 Wants=network-online.target
 After=network-online.target
 

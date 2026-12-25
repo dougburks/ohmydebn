@@ -277,6 +277,21 @@ if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
 else:
     print("  (skip - no DISPLAY/WAYLAND_DISPLAY available)")
 
+# The theme name is shown in the dialog: one that could fake or hide its
+# other lines is refused.
+for what, name in (("line breaks", "Nord%0Awallpaper:%20wallpapers.hel1.your-objectstorage.com"),
+                   ("a Unicode line separator", "Nord%E2%80%A8colors:%20x"),
+                   ("text that reorders", "Nord%E2%80%AEx"),
+                   ("too long a name", "N" * 101)):
+    check_eq(f"theme name with {what}: refused",
+             guard.build_confirmation(f"aether://apply?as_omarchy_theme={name}&wallpaper=https://evil.example/x.png")[0],
+             "refuse")
+outcome = guard.build_confirmation("aether://apply?as_omarchy_theme=Ros%C3%A9%20Pine&wallpaper=https://evil.example/x.png")
+check_eq("theme name with an accent and a space: shown", outcome[0], "confirm")
+check("theme name with an accent and a space: as it is", "Installs as theme: Rosé Pine" in outcome[2])
+check_eq("payload_host: a host with a line separator isn't shown",
+         guard.payload_host("https://evil.example\u2028colors/x"), "(unparsable)")
+
 # A malformed picker-colors value keeps the default for that key: the
 # guard's own parser used to raise, so the dialog never appeared and the
 # Aether link silently did nothing.

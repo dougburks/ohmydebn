@@ -2074,8 +2074,7 @@ class Carousel(Gtk.Window):
 
         # Grey out (rather than hide) arrows with nothing to move to -
         # hiding them would change card_stack's/row's allocated size and
-        # reintroduce the exact layout-shift card_outer above was added to
-        # prevent. Each pill's glyph and label dim together automatically
+        # shift the layout. Each pill's glyph and label dim together automatically
         # (GTK's insensitive-state cascade to child widgets, reinforced by
         # the explicit .carousel-nav-btn:disabled rule in CSS) since
         # they're one button now rather than two separately-tracked pieces.
@@ -2162,14 +2161,16 @@ class Carousel(Gtk.Window):
                     neighbor_slug = slugs[neighbor_index]
                     neighbor_backgrounds = list_backgrounds_for_theme(neighbor_slug)
                     # Same source-of-truth as render()'s bg_path/card_path -
-                    # backgrounds[0] (the index _load_backgrounds() resets
-                    # to on a theme change), not first_background(), so a
+                    # the background _load_backgrounds() lands on after a
+                    # theme change, not first_background(), so a
                     # prefetched path always matches what render() actually
                     # requests once you get there instead of silently
                     # missing the cache.
-                    neighbor_bg_path = neighbor_backgrounds[0] if neighbor_backgrounds else (
-                        first_background(neighbor_slug) or preview_image(neighbor_slug)
-                    )
+                    if neighbor_backgrounds:
+                        neighbor_bg_path = neighbor_backgrounds[
+                            starting_background_index(neighbor_slug, neighbor_backgrounds)]
+                    else:
+                        neighbor_bg_path = first_background(neighbor_slug) or preview_image(neighbor_slug)
                     if neighbor_bg_path:
                         targets.append((neighbor_bg_path, card_w, card_h))
             bg_n = len(backgrounds)
@@ -2340,7 +2341,11 @@ class Carousel(Gtk.Window):
             # Enter from inside the box applies the displayed theme
             # directly - the user has already seen the full-size preview
             # by the time they press it, so requiring a second Enter
-            # after closing the box would be pure ceremony.
+            # after closing the box would be pure ceremony. GTK reports a
+            # change about 150 ms after the last key, so someone who types
+            # and presses Enter straight away would get the theme from
+            # before the search: look the text up now.
+            self.on_search_changed(self.search_entry)
             self.finish(self.slugs[self.index] if self.slugs else None)
             return True
         return False
@@ -2408,8 +2413,8 @@ class Carousel(Gtk.Window):
 
     def _resize_after_relabel(self):
         """"Confirm Remove?" is wider than "Remove Theme", but this
-        window's own size never changes (it's pinned to the monitor's
-        geometry) when the label swaps - and a plain queue_resize() alone
+        window's own size doesn't change when the label swaps (its widest
+        row sets it) - and a plain queue_resize() alone
         was confirmed by hand to not be enough to grow remove_btn back to
         fit the new text: the button silently stayed at its old (narrower)
         width with the new label clipped inside it, the same class of bug

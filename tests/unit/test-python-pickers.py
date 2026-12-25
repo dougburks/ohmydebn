@@ -1606,6 +1606,13 @@ handled = tc.Carousel.on_search_key(fake, None, _FakeEvent(tc.Gdk.KEY_Return))
 check_eq("on_search_key: Enter applies the search-landed theme directly", fake.finish_calls, ["alpha"])
 check_eq("on_search_key: Enter reports itself handled", handled, True)
 
+# Enter right after typing, before GTK's delayed search-changed arrives.
+fake = _FakeCarousel()
+press(fake, tc.Gdk.KEY_s)
+fake.search_entry.set_text("alpha")
+tc.Carousel.on_search_key(fake, None, _FakeEvent(tc.Gdk.KEY_Return))
+check_eq("on_search_key: Enter before search-changed still applies what was typed", fake.finish_calls, ["alpha"])
+
 fake = _FakeCarousel()
 press(fake, tc.Gdk.KEY_s)
 handled = tc.Carousel.on_search_key(fake, None, _FakeEvent(tc.Gdk.KEY_j))

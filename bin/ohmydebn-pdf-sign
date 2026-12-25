@@ -1145,6 +1145,13 @@ def run_gui(path):
                 GLib.source_remove(self.pending)
             self.pending = GLib.timeout_add(150, self.process)
 
+        def settle(self):
+            # Applies a slider move still waiting, before the result is
+            # saved or the dialog goes away.
+            if self.pending:
+                GLib.source_remove(self.pending)
+                self.process()
+
         def process(self):
             self.pending = 0
             try:
@@ -1890,6 +1897,9 @@ def run_gui(path):
                 tell(self, "Can't read this image", str(e))
                 return False
             while dialog.run() == Gtk.ResponseType.OK:
+                dialog.settle()
+                if dialog.result is None:
+                    continue
                 name = dialog.name.get_text().strip()
                 try:
                     check_signature_name(name)
@@ -2010,19 +2020,21 @@ def run_gui(path):
                 self.close()
             elif not self.doc:
                 return False
-            elif k == Gdk.KEY_S:
+            # Shift, not the letter's case, tells these apart: with Caps Lock
+            # on, a plain S arrives as a capital.
+            elif lower == Gdk.KEY_s and shift:
                 self.sig_button.set_active(True)
-            elif k == Gdk.KEY_s:
+            elif lower == Gdk.KEY_s:
                 self.place_signature()
-            elif k == Gdk.KEY_t:
+            elif lower == Gdk.KEY_t and not shift:
                 self.place_text()
-            elif k == Gdk.KEY_d:
+            elif lower == Gdk.KEY_d and not shift:
                 self.place_date()
             elif k in (Gdk.KEY_Page_Down, Gdk.KEY_Page_Up):
                 self.go_to_page(self.current_page() + (1 if k == Gdk.KEY_Page_Down else -1))
             elif self.selected is None:
                 return False
-            elif k in (Gdk.KEY_Delete, Gdk.KEY_BackSpace, Gdk.KEY_x):
+            elif k in (Gdk.KEY_Delete, Gdk.KEY_BackSpace) or (lower == Gdk.KEY_x and not shift):
                 self.remove_selected()
             elif k == Gdk.KEY_Escape:
                 self.select(None)

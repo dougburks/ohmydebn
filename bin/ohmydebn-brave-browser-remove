@@ -20,15 +20,18 @@ else
     echo "Press Enter to continue or Ctrl-C to cancel."
     read -r
   fi
+  # Purged before its repo goes: if the purge fails, Brave keeps getting
+  # security updates, and this can be run again (without the repo, the
+  # check above would take it for the distribution's).
+  sudo /usr/bin/apt -y purge brave-browser
+  sudo /usr/bin/apt -y autoremove
+  # If it was the default browser, another installed one takes over, so
+  # links and Super+B don't land in whatever happens to handle them.
+  /usr/share/ohmydebn/bin/ohmydebn-browser-set-default --repair || true
   # The repository is shared with the other Brave variant - only take it
   # away when that one isn't installed either.
   if ! dpkg -s "brave-origin" >/dev/null 2>&1; then
     /usr/share/ohmydebn/bin/ohmydebn-brave-repo remove
   fi
   sudo /usr/bin/apt update
-  sudo /usr/bin/apt -y purge brave-browser
-  sudo /usr/bin/apt -y autoremove
-  # If it was the default browser, another installed one takes over, so
-  # links and Super+B don't land in whatever happens to handle them.
-  /usr/share/ohmydebn/bin/ohmydebn-browser-set-default --repair || true
 fi

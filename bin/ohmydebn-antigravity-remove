@@ -13,10 +13,12 @@ else
     echo "Press Enter to continue or Ctrl-C to cancel."
     read -r
   fi
+  # Purged before its repo goes: if the purge fails, the app keeps getting
+  # updates, and this can be run again.
+  sudo /usr/bin/apt -y purge antigravity
+  sudo /usr/bin/apt -y autoremove
   sudo rm -f /etc/apt/keyrings/antigravity-repo-key.gpg
   sudo rm -f /etc/apt/sources.list.d/antigravity.list
   sudo rm -f /etc/apt/preferences.d/antigravity.pref
   sudo /usr/bin/apt update
-  sudo /usr/bin/apt -y purge antigravity
-  sudo /usr/bin/apt -y autoremove
 fi

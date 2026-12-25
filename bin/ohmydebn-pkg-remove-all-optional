@@ -146,5 +146,7 @@ fi
 sudo /usr/bin/apt -y autoremove
 
 for NAME in "${TO_REMOVE[@]}"; do
-  "/usr/share/ohmydebn/bin/ohmydebn-${NAME}-remove" --skip-prompt
+  # One that fails doesn't keep the rest from being removed.
+  "/usr/share/ohmydebn/bin/ohmydebn-${NAME}-remove" --skip-prompt ||
+    echo "ohmydebn: failed to remove '$NAME', skipping." >&2
 done

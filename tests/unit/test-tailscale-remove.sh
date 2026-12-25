@@ -2,8 +2,8 @@
 #
 # Unit tests for bin/ohmydebn-tailscale-remove. The installer now installs
 # tailscale-archive-keyring too, so removal purges it, but only when it's
-# installed: by purge time Tailscale's repo is gone, and apt can't locate a
-# package that's neither installed nor in a repo (an older install on a
+# installed: apt fails the whole purge over a package that's neither
+# installed nor in the lists it has (an older install on a
 # distro with recommends off, like MX Linux). sudo and dpkg are stand-ins;
 # MOCK_INSTALLED lists the packages dpkg -s reports as installed.
 

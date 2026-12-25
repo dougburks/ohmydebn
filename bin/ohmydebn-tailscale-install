@@ -63,9 +63,15 @@ if ! dpkg -s "tailscale" >/dev/null 2>&1; then
   printf 'Package: *\nPin: origin "pkgs.tailscale.com"\nPin-Priority: -1\n\nPackage: tailscale tailscale-archive-keyring\nPin: origin "pkgs.tailscale.com"\nPin-Priority: 500\n' |
     sudo tee /etc/apt/preferences.d/tailscale.pref >/dev/null
 
-  # On separate lines so a failed update stops here under set -e: as
-  # `update && install`, a failure skipped the install and carried on.
-  sudo /usr/bin/apt update
+  # A source apt can't refresh fails every later update, OhMyDebn's too, so
+  # it's taken out again, as the other installers do.
+  if ! sudo /usr/bin/apt update; then
+    sudo rm -f /etc/apt/sources.list.d/tailscale.list /etc/apt/preferences.d/tailscale.pref /usr/share/keyrings/tailscale-archive-keyring.gpg
+    echo
+    echo "Couldn't refresh the package lists, so Tailscale's package source was removed again."
+    echo "Check the apt output above, then try again."
+    exit 1
+  fi
   # tailscale-archive-keyring named explicitly: as a Recommends it's left
   # out where recommends are off (MX Linux), and then the repo's next key
   # rotation would break apt update.

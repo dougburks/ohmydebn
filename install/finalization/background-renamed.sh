@@ -60,11 +60,19 @@ if stock_theme "$THEME_NAME" && [[ -d "$COPIES" ]]; then
       # The old copy goes only once Cinnamon is known not to show it:
       # ohmydebn-theme-bg-set moves the link before picture-uri, which
       # can't be set (or read) without a session, and then it stays.
-      PICTURE_URI=$(gsettings get org.cinnamon.desktop.background picture-uri 2>/dev/null) || PICTURE_URI=""
+      # Cinnamon 6.8 (Mint 27) shows what's in picture-uri-list, one entry
+      # per monitor, and empties picture-uri once it has moved what was set
+      # there to the list. An empty one reads as '', which says nothing
+      # about what's shown, so the list is checked too. Older releases
+      # don't have it, and reading it fails.
+      SHOWN=$(gsettings get org.cinnamon.desktop.background picture-uri 2>/dev/null) || SHOWN=""
+      if [[ -n "$SHOWN" ]]; then
+        SHOWN+=$(gsettings get org.cinnamon.desktop.background picture-uri-list 2>/dev/null) || true
+      fi
       # The URI as ohmydebn-theme-bg-set builds it (percent-encoded), and
       # the plain form releases before 4.20.0 set.
       COPY_URI=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).as_uri())' "$COPY")
-      if [[ -n "$PICTURE_URI" && "$PICTURE_URI" != *"$COPY_URI'"* && "$PICTURE_URI" != *"file://$COPY'"* ]]; then
+      if [[ -n "$SHOWN" && "$SHOWN" != *"$COPY_URI'"* && "$SHOWN" != *"file://$COPY'"* ]]; then
         rm -f "$COPY"
       fi
     fi

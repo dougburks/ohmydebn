@@ -8,6 +8,7 @@
 # cinnamon-session/startxfce4 priority tie update-alternatives keeps the
 # first-installed one, XFCE), and LightDM's user-session default via a
 # lightdm.conf.d drop-in plus fixing an explicit override in lightdm.conf.
+# LightDM's automatic login session is switched to Cinnamon once per machine.
 # A third layer sets GDM's remembered session for the installing user
 # through AccountsService (busctl, mocked) when none is set yet.
 #
@@ -60,10 +61,11 @@ case "$*" in
   [[ -n "${MOCK_NO_ACCOUNTS:-}" ]] && exit 1
   echo 'o "/org/freedesktop/Accounts/User1000"' ;;
 *get-property*) echo "s \"${MOCK_GDM_SESSION:-}\"" ;;
+*SetSession*) [[ -n "${MOCK_SET_REFUSED:-}" ]] && exit 1 ;;
 esac
 exit 0
 EOF2
-  unset MOCK_GDM_SESSION MOCK_NO_ACCOUNTS
+  unset MOCK_GDM_SESSION MOCK_NO_ACCOUNTS MOCK_SET_REFUSED
   [[ "$dm" != "ABSENT" ]] && echo "$dm" >"$MOCK_DIR/default-display-manager"
   if [[ "$have_cinnamon" == "yes" ]]; then
     printf '#!/bin/bash\n' >"$MOCK_DIR/cinnamon-session"
@@ -140,6 +142,15 @@ assert_eq "drifted again: user-session switched back to cinnamon" "user-session=
   "$(grep '^user-session=' "$MOCK_DIR/root/etc/lightdm/lightdm.conf")"
 assert_eq "drifted again: the original backup is kept" "user-session=original" \
   "$(grep '^user-session=' "$MOCK_DIR/root/etc/lightdm/lightdm.conf.BEFORE.OHMYDEBN")"
+mock_cleanup
+
+# Scenario 3c: user-session names Cinnamon's Wayland session -> kept
+setup "/usr/sbin/lightdm" CINNAMON yes yes "[Seat:*]
+user-session=cinnamon-wayland"
+EXIT_CODE=$(run_script)
+assert_eq "Cinnamon on Wayland: exits 0" "0" "$EXIT_CODE"
+assert_eq "Cinnamon on Wayland: user-session kept" "user-session=cinnamon-wayland" \
+  "$(grep '^user-session=' "$MOCK_DIR/root/etc/lightdm/lightdm.conf")"
 mock_cleanup
 
 # Scenario 4: re-run with everything already in place (update path) -> no sudo at all
@@ -243,15 +254,18 @@ mock_cleanup
 
 # Scenario 7e: no automatic login session set, or Cinnamon already -> nothing
 # changed, but the marker is written (from then on it's the user's)
+# (Mint 27's Wayland session is Cinnamon too: it used to be moved to X11)
 for CONF in "[Seat:*]
 #autologin-session=" "[Seat:*]
-autologin-session=cinnamon"; do
+autologin-session=cinnamon" "[Seat:*]
+autologin-session=cinnamon-wayland"; do
   setup "/usr/sbin/lightdm" CINNAMON yes yes "$CONF"
   EXIT_CODE=$(run_script)
   assert_eq "autologin already fine: exits 0" "0" "$EXIT_CODE"
   assert_not_contains "autologin already fine: no headline" "$(cat "$MOCK_CALLS")" "automatic login session"
   assert_eq "autologin already fine: no drop-in" "no" "$([[ -f "$MOCK_DIR/$AUTOLOGIN_DROPIN" ]] && echo yes || echo no)"
   assert_eq "autologin already fine: marker written" "yes" "$([[ -f "$MOCK_DIR/$AUTOLOGIN_MARKER" ]] && echo yes || echo no)"
+  assert_eq "autologin already fine: lightdm.conf unchanged" "$CONF" "$(cat "$MOCK_DIR/root/etc/lightdm/lightdm.conf")"
   mock_cleanup
 done
 
@@ -289,6 +303,15 @@ EXIT_CODE=$(run_script)
 CALLS=$(cat "$MOCK_CALLS")
 assert_eq "GDM, no AccountsService: exits 0" "0" "$EXIT_CODE"
 assert_not_contains "GDM, no AccountsService: session not changed" "$CALLS" "SetSession"
+mock_cleanup
+
+# Scenario 10b: AccountsService refuses the change -> the install goes on,
+# and says what to do
+setup "/usr/sbin/gdm3" CINNAMON yes no
+export MOCK_SET_REFUSED=1
+EXIT_CODE=$(run_script)
+assert_eq "GDM, change refused: exits 0" "0" "$EXIT_CODE"
+assert_contains "GDM, change refused: says to choose Cinnamon" "$(cat "$MOCK_DIR/output")" "choose Cinnamon from the login screen"
 mock_cleanup
 
 # Scenario 11: LightDM -> AccountsService isn't touched (LightDM has its drop-in)

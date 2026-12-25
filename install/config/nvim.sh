@@ -21,7 +21,10 @@ if dpkg -s "ohmydebn-neovim-plugins" >/dev/null 2>&1; then
 
   NVIM_PLUGINS=$NVIM_CONFIG_DIR/lua/plugins
   mkdir -p $NVIM_PLUGINS
-  if grep -q "colorscheme = \"catppuccin\"" $NVIM_PLUGINS/core.lua >/dev/null 2>&1; then
+  # Only while there's no core.lua.disabled yet: a core.lua made since is
+  # the user's own, and moving it too replaced the copy already set aside.
+  if [ ! -e $NVIM_PLUGINS/core.lua.disabled ] &&
+    grep -q "colorscheme = \"catppuccin\"" $NVIM_PLUGINS/core.lua >/dev/null 2>&1; then
     /usr/share/ohmydebn/bin/ohmydebn-headline "Disabling old static neovim theme config"
     mv $NVIM_PLUGINS/core.lua $NVIM_PLUGINS/core.lua.disabled
   fi

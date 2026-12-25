@@ -209,6 +209,12 @@ printf '[Seat:*]\nautologin-session=cinnamon\n' >"$MOCK_DIR/root/etc/lightdm/lig
 HOME="$SCRATCH_HOME" USER=user PATH="$(mock_path)" XDG_CURRENT_DESKTOP=KDE MOCK_CINNAMON_RUNNING=false \
   bash -eu "$MOCK_DIR/finale-patched.sh" </dev/null >/dev/null 2>&1
 assert_contains "autologin set in drop-ins: reboot advice" "$(cat "$MOCK_CALLS")" "Reboot to start Cinnamon"
+# Cinnamon's Wayland session is Cinnamon as well.
+: >"$MOCK_CALLS"
+printf '[Seat:*]\nautologin-session=cinnamon-wayland\n' >"$MOCK_DIR/root/etc/lightdm/lightdm.conf.d/99-ohmydebn-autologin-session.conf"
+HOME="$SCRATCH_HOME" USER=user PATH="$(mock_path)" XDG_CURRENT_DESKTOP=KDE MOCK_CINNAMON_RUNNING=false \
+  bash -eu "$MOCK_DIR/finale-patched.sh" </dev/null >/dev/null 2>&1
+assert_contains "autologin into Cinnamon on Wayland: reboot advice" "$(cat "$MOCK_CALLS")" "Reboot to start Cinnamon"
 # Without OhMyDebn's drop-in, autologin still starts Plasma: log out and pick.
 : >"$MOCK_CALLS"
 rm "$MOCK_DIR/root/etc/lightdm/lightdm.conf.d/99-ohmydebn-autologin-session.conf"

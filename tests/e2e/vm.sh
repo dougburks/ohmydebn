@@ -293,6 +293,14 @@ e2e_check_desktop() {
   fi' || true)
   if [ -n "$type" ]; then
     pass "graphical login session for e2e ($type)"
+    # A template that came with Cinnamon keeps the session type it had:
+    # OhMyDebn once moved Mint 27 from Wayland to X11, and everything
+    # still passed. (One that came with another desktop may change.)
+    if [ -z "$want" ]; then
+      [ "$desktop" = cinnamon ] && E2E_CINNAMON_TYPE=$type
+    elif [ -n "${E2E_CINNAMON_TYPE:-}" ] && [ "$type" != "$E2E_CINNAMON_TYPE" ]; then
+      fail "Cinnamon ran on $E2E_CINNAMON_TYPE before OhMyDebn was installed, and now on $type"
+    fi
   else
     fail "no graphical login session for e2e"
   fi

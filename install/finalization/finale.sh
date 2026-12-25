@@ -75,7 +75,7 @@ if [ -n "${XDG_CURRENT_DESKTOP:-}" ] && [ "$XDG_CURRENT_DESKTOP" != "X-Cinnamon"
   echo
   if grep -qE '^[[:space:]]*greeter-session[[:space:]]*=[[:space:]]*pi-greeter' $LIGHTDM_CONF 2>/dev/null || {
     [ "$($LIGHTDM_SETTING autologin-user 2>/dev/null || true)" = "${USER:-$(id -un)}" ] &&
-      [ "$($LIGHTDM_SETTING autologin-session 2>/dev/null || true)" = cinnamon ]
+      [[ "$($LIGHTDM_SETTING autologin-session 2>/dev/null || true)" == cinnamon* ]]
   }; then
     /usr/share/ohmydebn/bin/ohmydebn-headline "Reboot to start Cinnamon"
     echo "You're currently running $XDG_CURRENT_DESKTOP."

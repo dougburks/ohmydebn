@@ -43,10 +43,15 @@
 #    user's session is set to Cinnamon through AccountsService, the way the
 #    greeter's session menu would set it. Other users keep GDM's default.
 #
-# Apart from 2b, no layer touches a session a user has already chosen: someone who logged
-# into XFCE under LightDM picks Cinnamon once from the greeter's session
-# menu, and LightDM remembers it from then on; under GDM, a desktop picked
-# from the gear menu is remembered the same way.
+# Any of Cinnamon's own sessions counts as Cinnamon in 2 and 2b (Mint 27
+# has cinnamon-wayland as well as cinnamon): only another desktop is
+# switched, so someone on Wayland stays there.
+#
+# Apart from 2b, no layer touches a session a user has already chosen in
+# the greeter: someone who logged into XFCE under LightDM picks Cinnamon
+# once from the greeter's session menu, and LightDM remembers it from then
+# on; under GDM, a desktop picked from the gear menu is remembered the
+# same way.
 #
 # This runs on every update and has no marker on purpose: OhMyDebn is a
 # Cinnamon desktop, so the defaults are put back to Cinnamon whenever
@@ -85,9 +90,9 @@ user-session=cinnamon"
       echo "$DROPIN_CONTENT" | sudo tee $LIGHTDM_DROPIN >/dev/null
     fi
     # Only an active (uncommented) user-session line that isn't already
-    # cinnamon needs changing - lightdm.conf ships with it commented out.
+    # Cinnamon needs changing - lightdm.conf ships with it commented out.
     if grep -qE '^[[:space:]]*user-session[[:space:]]*=' $LIGHTDM_CONF 2>/dev/null &&
-      ! grep -qE '^[[:space:]]*user-session[[:space:]]*=[[:space:]]*cinnamon[[:space:]]*$' $LIGHTDM_CONF; then
+      ! grep -qE '^[[:space:]]*user-session[[:space:]]*=[[:space:]]*cinnamon[^[:space:]]*[[:space:]]*$' $LIGHTDM_CONF; then
       echo "Updating user-session in $LIGHTDM_CONF, which would otherwise override the LightDM drop-in."
       # The original is backed up once (as in finalization/lightdm.sh): this
       # runs again whenever user-session has drifted, and must not replace
@@ -101,7 +106,7 @@ user-session=cinnamon"
     # Layer 2b, once per machine.
     if [ ! -f $LIGHTDM_AUTOLOGIN_STATE ]; then
       AUTOLOGIN_SESSION=$($LIGHTDM_SETTING autologin-session || true)
-      if [ -n "$AUTOLOGIN_SESSION" ] && [ "$AUTOLOGIN_SESSION" != cinnamon ]; then
+      if [ -n "$AUTOLOGIN_SESSION" ] && [[ "$AUTOLOGIN_SESSION" != cinnamon* ]]; then
         AUTOLOGIN_FILE=$($LIGHTDM_SETTING --file autologin-session || true)
         /usr/share/ohmydebn/bin/ohmydebn-headline "Setting Cinnamon as LightDM's automatic login session"
         echo "LightDM's automatic login started $AUTOLOGIN_SESSION (set in $AUTOLOGIN_FILE)."
@@ -134,7 +139,8 @@ user-session=cinnamon"
     if [ -n "$ACCOUNT" ] &&
       [ "$(busctl --system get-property $ACCOUNTS "$ACCOUNT" $ACCOUNTS.User Session 2>/dev/null)" = 's ""' ]; then
       /usr/share/ohmydebn/bin/ohmydebn-headline "Setting Cinnamon as your login session"
-      sudo busctl --system call $ACCOUNTS "$ACCOUNT" $ACCOUNTS.User SetSession s cinnamon
+      sudo busctl --system call $ACCOUNTS "$ACCOUNT" $ACCOUNTS.User SetSession s cinnamon ||
+        echo "Couldn't set it: choose Cinnamon from the login screen's session menu."
     fi
   fi
 fi

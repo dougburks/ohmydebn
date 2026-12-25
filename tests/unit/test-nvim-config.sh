@@ -264,4 +264,16 @@ run
 assert_eq "before the markers: deleted after that, it stays deleted" "no" "$(exists "$CFG/lua/plugins/snacks-animated-scrolling-off.lua")"
 teardown
 
+# --- the old static theme config is set aside once; one made since is the user's ---
+setup yes
+run
+echo 'return { colorscheme = "catppuccin" } -- old' >"$CFG/lua/plugins/core.lua"
+run
+assert_contains "static theme config: set aside" "$(cat "$CFG/lua/plugins/core.lua.disabled")" "-- old"
+echo 'return { colorscheme = "catppuccin" } -- mine' >"$CFG/lua/plugins/core.lua"
+run
+assert_contains "core.lua made since: kept" "$(cat "$CFG/lua/plugins/core.lua" 2>/dev/null)" "-- mine"
+assert_contains "core.lua made since: the old copy isn't replaced" "$(cat "$CFG/lua/plugins/core.lua.disabled")" "-- old"
+teardown
+
 test_summary

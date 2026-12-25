@@ -6,9 +6,9 @@
 # in preseed.cfg), for Zorin OS 18 by zorin18/success.sh, which Ubiquity
 # runs, for Mint 27 and LMDE 7 by mint27/install.sh, and for Pop!_OS by
 # popos/install.sh. The template builders put it in the initrd, with
-# ubuntu/late.sh and the harness's SSH key, under /e2e. template-parrot7.sh runs it on the Proxmox host instead, on
-# Parrot's VM image mounted there, naming the new system and the files'
-# folder in E2E_TARGET and E2E_FILES.
+# ubuntu/late.sh and the harness's SSH key, under /e2e. template-parrot7.sh
+# runs it on the Proxmox host instead, on Parrot's VM image mounted there,
+# naming the new system and the files' folder in E2E_TARGET and E2E_FILES.
 #
 # These ISOs have neither the SSH server nor the QEMU guest agent, so it
 # installs both in the new system from Mint's and Ubuntu's archives, gives

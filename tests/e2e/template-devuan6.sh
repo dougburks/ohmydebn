@@ -3,7 +3,7 @@
 # template-devuan6.sh: builds the e2e harness's Devuan 6 (Excalibur)
 # template, a fresh install from Devuan's desktop installer ISO with the
 # installer's defaults (SysV init, Xfce, with SLiM), as Proxmox VM 910 in
-# the e2e pool. It's the harness's one template without systemd. Run it as
+# the e2e pool. It was the harness's first template without systemd. Run it as
 # root on the Proxmox host, from a copy of the whole tests/e2e folder (it
 # reads devuan6/ and debian13/ next to it). It needs root for the same
 # reasons as template-debian13.sh.

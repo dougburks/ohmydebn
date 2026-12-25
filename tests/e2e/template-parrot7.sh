@@ -2,7 +2,7 @@
 #
 # template-parrot7.sh: builds the e2e harness's Parrot OS 7 template from
 # Parrot's own prebuilt VM image of its Security edition (KDE Plasma, with
-# SDDM), as Proxmox VM 909 in the e2e pool. Run it as root on the Proxmox
+# LightDM), as Proxmox VM 909 in the e2e pool. Run it as root on the Proxmox
 # host, from a copy of the whole tests/e2e folder (it reads
 # mint22/finish.sh and ubuntu/late.sh next to it). It needs root for the
 # same reasons as template-debian13.sh, and to mount the image's disk.
@@ -24,8 +24,8 @@
 # installers: the SSH server and the QEMU guest agent, the harness's key,
 # and ubuntu/late.sh's passwordless sudo, autologin, and per-clone machine
 # ID and SSH host keys. It also turns off suspend, which Plasma does on
-# its own after 15 idle minutes. Then it imports the disk into a new UEFI VM (the
-# image boots only by UEFI) and turns the VM into a template.
+# its own after 15 idle minutes. Then it imports the disk into a new UEFI
+# VM (the image boots only by UEFI) and turns the VM into a template.
 #
 # Usage: template-parrot7.sh <harness-ssh-public-key-file>
 #   The key is the controller's harness key (its ~/.ssh/id_ed25519.pub),

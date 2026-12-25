@@ -5,9 +5,9 @@
 # /e2e with the rest of the install's files.
 #
 # MX's own installer, minstall, does the install, unattended (--auto),
-# with the answers in minstall.conf, in its text interface (see below). It installs with the init the live
-# system booted (live-to-installed, which it runs, points /sbin/init at
-# it), so template-mx25.sh picks SysV init or systemd on the live boot's
+# with the answers in minstall.conf, in its text interface (see below). It
+# installs with the init the live system booted (live-to-installed, which it
+# runs, points /sbin/init at it), so template-mx25.sh picks SysV init or systemd on the live boot's
 # kernel command line. Then the new system gets what MX doesn't install,
 # the SSH server and the QEMU guest agent, from MX's and Debian's archives,
 # and debian13/late.sh (late.sh here) readies it for the harness as for

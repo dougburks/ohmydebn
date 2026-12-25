@@ -10,8 +10,9 @@
 # Python's YAML module first, from Devuan's archive (LCOS's live system
 # doesn't have it; Calamares reads YAML in its C++ part). Then the new
 # system gets what LCOS doesn't install, the SSH server and the QEMU guest
-# agent (and Perl's GNU readline module, see below), and debian13/late.sh (late.sh here) readies it for the harness as
-# for Devuan, which LCOS is built on. Then the VM powers off.
+# agent (and Perl's GNU readline module, see below), and debian13/late.sh
+# (late.sh here) readies it for the harness as for Devuan, which LCOS is
+# built on. Then the VM powers off.
 #
 # Everything is logged to /var/log/e2e-install.log, copied into the new
 # system, and to the VM's second serial port, which template-lcos.sh

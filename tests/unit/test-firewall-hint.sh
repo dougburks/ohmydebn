@@ -61,11 +61,11 @@ mock_cleanup
 NO_RULES=$'Status: active\n\nTo                         Action      From\n--                         ------      ----'
 setup
 ufw_in_sbin
-MOCK_DEFAULT=$'default via 192.168.199.1 dev enp1s0 proto dhcp src 192.168.199.20 metric 100\n' \
-  MOCK_LINK=$'169.254.0.0/16 scope link metric 1000\n192.168.199.0/24 proto kernel scope link src 192.168.199.20 metric 100\n' \
+MOCK_DEFAULT=$'default via 192.0.2.1 dev enp1s0 proto dhcp src 192.0.2.20 metric 100\n' \
+  MOCK_LINK=$'169.254.0.0/16 scope link metric 1000\n192.0.2.0/24 proto kernel scope link src 192.0.2.20 metric 100\n' \
   MOCK_UFW_STATUS="$NO_RULES" run
 assert_contains "own network: suggested, link-local skipped" "$OUT" \
-  "sudo ufw allow from 192.168.199.0/24 to any port 22 proto tcp comment 'OhMyDebn SSH Server'"
+  "sudo ufw allow from 192.0.2.0/24 to any port 22 proto tcp comment 'OhMyDebn SSH Server'"
 assert_contains "own network: said to be this machine's" "$OUT" "such as this machine's network:"
 mock_cleanup
 

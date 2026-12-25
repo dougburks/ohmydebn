@@ -1,8 +1,9 @@
 # install.py: installs Linux Mint 27 or LMDE 7 unattended with
 # live-installer's own engine (installer.py in /usr/lib/live-installer),
-# run by install.sh in the live system. live-installer has no unattended mode, so this fills in
-# what its window would, with the choices a user makes for "Erase a disk
-# and install" on the whole disk: the GUI's own steps, without the GUI.
+# run by install.sh in the live system. live-installer has no unattended
+# mode, so this fills in what its window would, with the choices a user
+# makes for "Erase a disk and install" on the whole disk: the GUI's own
+# steps, without the GUI.
 # It's tied to live-installer's internals, so a new Mint release can change
 # what it needs (LMDE 7's older engine has LVM and badblocks options, Mint
 # 27's newer one a swap file): the build then fails with the engine's

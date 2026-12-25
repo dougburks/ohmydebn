@@ -1449,7 +1449,7 @@ class Picker(Gtk.Window):
                 # values are always plain breadcrumb strings and
                 # windows-mode values are SwitcherWindow namedtuples or
                 # Wnck.Window objects, and windows mode is checked first
-                # below, so neither can ever hit this branch by mistake.
+                # above, so neither can ever hit this branch by mistake.
                 exec_tokens, desktop_id = value
                 launch_app(exec_tokens)
                 record_app_usage(desktop_id)

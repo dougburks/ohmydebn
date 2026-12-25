@@ -164,7 +164,7 @@ mkdir "$EXTRA/e2e"
 cp "$HERE/debian13/late.sh" "$HERE/debian13/e2e-ssh-host-keys.service" "$EXTRA/e2e/"
 awk 'NR == 1 { print $1, $2 }' "$PUBKEY_FILE" >"$EXTRA/e2e/authorized_keys"
 # The kernel unpacks concatenated cpio archives in order, so appending one
-# with the extra files adds them to the live system's initrd unchanged.
+# with the extra files leaves the installer's own initrd unchanged.
 (cd "$EXTRA" && find . | cpio --quiet -H newc -o | gzip -9) >"$WORK/extra.gz"
 cat "$WORK/initrd.gz" "$WORK/extra.gz" >"$WORK/initrd-e2e"
 

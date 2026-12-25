@@ -9,7 +9,9 @@
 # other, so this stays in place as ongoing hardening against future bugs of
 # the same shape rather than as a fix for any currently-open vulnerability.
 # The functional cost is low for a desktop: few users need in-kernel AF_ALG
-# crypto offload, IPsec ESP tunnels, or RxRPC/AFS.
+# crypto offload, IPsec ESP tunnels, or RxRPC/AFS. One who does empties
+# the file rather than deleting it (vpn.md in the docs says how): a missing
+# file is written again below, an empty one is left alone.
 
 NEEDS_INITRAMFS_UPDATE=false
 

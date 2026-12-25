@@ -89,7 +89,8 @@ build_machine() {
   printf 'export ZSH="/usr/share/oh-my-zsh"\nsource $ZSH/oh-my-zsh.sh\n' >>"$H/.zshrc"
   : >"$ROOT/usr/share/oh-my-zsh/oh-my-zsh.sh"
   : >"$H/.local/share/applications/ohmydebn-menu.desktop"
-  : >"$ROOT/etc/modprobe.d/disable-algif-aead.conf"; : >"$ROOT/etc/modprobe.d/disable-esp4-esp6-rxrpc.conf"
+  echo "install algif_aead /bin/false" >"$ROOT/etc/modprobe.d/disable-algif-aead.conf"
+  printf 'install %s /bin/false\n' esp4 esp6 rxrpc >"$ROOT/etc/modprobe.d/disable-esp4-esp6-rxrpc.conf"
   printf 'ext4 1000 1 - Live 0x0\nvirtio_net 100 0 - Live 0x0\n' >"$ROOT/proc/modules"
   cat >"$OMD/bin/ohmydebn-ai-set-default" <<'EOF2'
 #!/bin/bash
@@ -525,6 +526,19 @@ assert_contains "defaults etc: missing menu launcher caught" "$OUTPUT" "FAIL - ~
 assert_contains "defaults etc: missing module block named" "$OUTPUT" "FAIL - vulnerable kernel modules blocked (missing /etc/modprobe.d/disable-esp4-esp6-rxrpc.conf"
 assert_contains "defaults etc: unsynced clock caught" "$OUTPUT" "FAIL - clock synchronized (chronyc tracking: Not synchronised)"
 assert_contains "defaults etc: waiting OhMyDebn updates listed" "$OUTPUT" "OhMyDebn updates available: ohmydebn ohmydebn-neovim - run: ohmydebn-update"
+mock_cleanup
+
+# --- a module block the user turned off, by emptying its file (for an IPsec VPN) ---
+build_machine yes
+: >"$ROOT/etc/modprobe.d/disable-esp4-esp6-rxrpc.conf"
+echo 'esp4 100 0 - Live 0x0' >>"$ROOT/proc/modules"
+run_doctor
+assert_contains "block turned off: noted" "$OUTPUT" "skip - kernel module blocks (turned off in /etc/modprobe.d/disable-esp4-esp6-rxrpc.conf)"
+assert_not_contains "block turned off: its module may be loaded" "$OUTPUT" "FAIL - vulnerable kernel modules blocked"
+assert_contains "block turned off: the other is still checked" "$OUTPUT" "ok - vulnerable kernel modules blocked"
+echo 'algif_aead 100 0 - Live 0x0' >>"$ROOT/proc/modules"
+run_doctor
+assert_contains "block turned off: the other's module still fails" "$OUTPUT" "(still loaded: algif_aead - reboot to unload)"
 mock_cleanup
 
 # --- a .zshrc still on the downloaded ~/.oh-my-zsh (one the update didn't move) ---

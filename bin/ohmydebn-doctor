@@ -422,20 +422,33 @@ elif [ -f "$SYSROOT/run/reboot-required" ]; then
 fi
 # install/config/modprobe.sh blocks kernel modules with known exploitable
 # vulnerabilities from loading (algif_aead; esp4/esp6/rxrpc). A module
-# loaded before the block went in stays until a reboot.
+# loaded before the block went in stays until a reboot. An emptied file is
+# how a user who needs one of them turns its block off (vpn.md in the docs
+# says so), so that's noted, and its modules may be loaded.
 MISSING=()
 LOADED=()
+TURNED_OFF=()
 for conf in disable-algif-aead.conf disable-esp4-esp6-rxrpc.conf; do
-  [ -f "$SYSROOT/etc/modprobe.d/$conf" ] || MISSING+=("$conf")
+  if [ ! -f "$SYSROOT/etc/modprobe.d/$conf" ]; then
+    MISSING+=("$conf")
+  elif [ ! -s "$SYSROOT/etc/modprobe.d/$conf" ]; then
+    TURNED_OFF+=("$conf")
+    continue
+  fi
+  case "$conf" in
+  *algif*) MODULES="algif_aead" ;;
+  *) MODULES="esp4 esp6 rxrpc" ;;
+  esac
+  for module in $MODULES; do
+    grep -q "^$module " "$SYSROOT/proc/modules" 2>/dev/null && LOADED+=("$module")
+  done
 done
-for module in algif_aead esp4 esp6 rxrpc; do
-  grep -q "^$module " "$SYSROOT/proc/modules" 2>/dev/null && LOADED+=("$module")
-done
+[ ${#TURNED_OFF[@]} -eq 0 ] || skip "kernel module blocks" "turned off in /etc/modprobe.d/${TURNED_OFF[*]}"
 if [ ${#MISSING[@]} -gt 0 ]; then
   fail "vulnerable kernel modules blocked" "missing /etc/modprobe.d/${MISSING[*]} - run: ohmydebn-update"
 elif [ ${#LOADED[@]} -gt 0 ]; then
   fail "vulnerable kernel modules blocked" "still loaded: ${LOADED[*]} - reboot to unload"
-else
+elif [ ${#TURNED_OFF[@]} -lt 2 ]; then
   ok "vulnerable kernel modules blocked"
 fi
 # A clock that's off makes apt refuse the repositories ("Release file ... is

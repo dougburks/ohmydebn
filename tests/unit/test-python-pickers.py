@@ -1428,6 +1428,46 @@ try:
 finally:
     tc.is_theme_removable = _real_is_theme_removable
 
+# remove_current_theme() itself: removing the theme in use switches the
+# desktop to another (ohmydebn-theme-remove does that), so the carousel
+# moves to that one; removing any other just closes the gap in the list.
+class _FakeRemovingCarousel(_FakeCarousel):
+    remove_current_theme = tc.Carousel.remove_current_theme
+
+    def __init__(self):
+        super().__init__()
+        self.name_label = _FakeLabel()
+        self.renders = 0
+
+    def _load_backgrounds(self):
+        pass
+
+    def render(self):
+        self.renders += 1
+
+
+_real_removal = (tc.is_theme_removable, tc.list_theme_slugs, tc.current_theme_slug, tc.subprocess.run)
+try:
+    for in_use, expected in (("beta", "ohmydebn"), ("alpha", "gamma")):
+        state = {"slugs": ["alpha", "beta", "gamma", "ohmydebn"], "current": in_use}
+
+        def fake_remove(cmd, state=state, **_kwargs):
+            state["slugs"].remove(cmd[-1])
+            if state["current"] == cmd[-1]:
+                state["current"] = "ohmydebn"
+
+        tc.is_theme_removable = lambda slug: True
+        tc.list_theme_slugs = lambda state=state: list(state["slugs"])
+        tc.current_theme_slug = lambda state=state: state["current"]
+        tc.subprocess.run = fake_remove
+        fake = _FakeRemovingCarousel()
+        fake.slugs = list(state["slugs"])
+        fake.remove_current_theme()
+        check_eq(f"remove_current_theme: removing beta while {in_use} is in use shows {expected}", fake.slugs[fake.index], expected)
+        check_eq(f"remove_current_theme: redraws after removing beta while {in_use} is in use", fake.renders, 1)
+finally:
+    tc.is_theme_removable, tc.list_theme_slugs, tc.current_theme_slug, tc.subprocess.run = _real_removal
+
 # Regression guard: A (Install All) and U (the old inline URL-entry flow)
 # were both dropped once bjarneo.github.io's own aether:// install path
 # made them redundant - confirming they're genuinely unbound now, not

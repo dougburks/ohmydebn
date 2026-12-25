@@ -2453,9 +2453,20 @@ class Carousel(Gtk.Window):
         slug = self.slugs[self.index]
         if not is_theme_removable(slug):
             return
+        # Removing the theme in use also switches to another, which takes a
+        # second or two, so say what's going on meanwhile.
+        was_current = slug == current_theme_slug()
+        if was_current:
+            self.name_label.set_text(f"Removing {slug_to_display(slug)}…")
+            while Gtk.events_pending():
+                Gtk.main_iteration()
         subprocess.run([f"{OHMYDEBN_BIN}/ohmydebn-theme-remove", slug], check=False)
         self.slugs = list_theme_slugs()
         self.index = min(self.index, len(self.slugs) - 1) if self.slugs else 0
+        # Show the theme the desktop changed to.
+        current = current_theme_slug()
+        if was_current and current in self.slugs:
+            self.index = self.slugs.index(current)
         self._load_backgrounds()
         # self.index may land on the same number it already was even though
         # the slug list (and therefore what that number points at) just

@@ -6,6 +6,7 @@
 # transport-helper class of bug to cover - see test-theme-install-guards.sh
 # and test-theme-install-all-guards.sh for that), but a name like ".." or
 # "../etc" would otherwise point THEME_PATH at an ancestor of THEMES_DIR.
+# Also covers switching to another theme when the one in use is removed.
 
 set -uo pipefail
 
@@ -63,6 +64,51 @@ mkdir -p "$SCRATCH_HOME/.config/ohmydebn/themes/cool"
 remove_theme "cool"
 assert_contains "removes an installed theme" "$(cat "$MOCK_CALLS")" "themes/cool"
 
-rm -rf "$SCRATCH_HOME"
+# --- Removing the theme in use switches to another one ---
+# A copy of the script with the shipped themes and ohmydebn-theme-set pointed
+# at the scratch home and the mocks, and a real rm, to check the order.
+SHIPPED=$(mktemp -d)
+PATCHED=$(mktemp)
+sed -e "s|/usr/share/ohmydebn/bin|$MOCK_BIN|g" -e "s|/usr/share/ohmydebn-themes|$SHIPPED|g" "$SCRIPT" >"$PATCHED"
+command rm -f "$MOCK_BIN/rm"
+mock_bin ohmydebn-theme-set <<'EOF'
+#!/bin/bash
+echo "theme-set $*" >>"$MOCK_CALLS"
+[[ -d "$HOME/.config/ohmydebn/themes/cool" ]] && echo "cool still there" >>"$MOCK_CALLS"
+exit "${THEME_SET_STATUS:-0}"
+EOF
+
+# remove_in_use <current theme>: removes "cool" while that theme is in use
+remove_in_use() {
+  fresh_scratch_home
+  mkdir -p "$SCRATCH_HOME/.config/ohmydebn/themes/cool" "$SCRATCH_HOME/.config/ohmydebn/current"
+  [[ -n "$1" ]] && echo "$1" >"$SCRATCH_HOME/.config/ohmydebn/current/theme.name"
+  : >"$MOCK_CALLS"
+  HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash "$PATCHED" cool </dev/null >/dev/null 2>&1
+}
+
+remove_in_use cool
+assert_eq "removing the theme in use succeeds" "0" "$?"
+assert_eq "it switches to the default theme, after the removal" "theme-set --no-intro ohmydebn" "$(cat "$MOCK_CALLS")"
+
+remove_in_use nord
+assert_eq "removing another theme switches nothing" "" "$(cat "$MOCK_CALLS")"
+
+remove_in_use ""
+assert_eq "removing a theme with none set succeeds" "0" "$?"
+assert_eq "and switches nothing" "" "$(cat "$MOCK_CALLS")"
+
+mkdir -p "$SHIPPED/cool/backgrounds"
+remove_in_use cool
+assert_eq "a leftover shipped folder without colors isn't switched to" "theme-set --no-intro ohmydebn" "$(cat "$MOCK_CALLS")"
+
+touch "$SHIPPED/cool/colors.toml"
+remove_in_use cool
+assert_eq "a user's version of a shipped theme gives way to the shipped one" "theme-set --no-intro cool" "$(cat "$MOCK_CALLS")"
+
+THEME_SET_STATUS=1 remove_in_use cool
+assert_eq "a failed switch is reported" "1" "$?"
+
+rm -rf "$SHIPPED" "$PATCHED" "$SCRATCH_HOME"
 mock_cleanup
 test_summary

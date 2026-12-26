@@ -297,7 +297,7 @@ e2e_check_desktop() {
     # OhMyDebn once moved Mint 27 from Wayland to X11, and everything
     # still passed. (One that came with another desktop may change.)
     if [ -z "$want" ]; then
-      [ "$desktop" = cinnamon ] && E2E_CINNAMON_TYPE=$type
+      if [ "$desktop" = cinnamon ]; then E2E_CINNAMON_TYPE=$type; fi
     elif [ -n "${E2E_CINNAMON_TYPE:-}" ] && [ "$type" != "$E2E_CINNAMON_TYPE" ]; then
       fail "Cinnamon ran on $E2E_CINNAMON_TYPE before OhMyDebn was installed, and now on $type"
     fi
@@ -580,7 +580,7 @@ e2e_check_package() {
 # pixmap and uses uninitialized memory as one, allocating a 3 GB image
 # whose 32-bit offsets overflow. Fixed upstream in Mesa 26.2 (commit
 # ced5ef2c); Debian 13 and Devuan 6 have 25.0.7. Seen on Devuan 6 on about
-# one login in seven.
+# one login in seven, and once on Zorin OS 18.
 E2E_KNOWN_CRASH="Cinnamon crashed in Mesa's software renderer (llvmpipe), a Mesa bug fixed in 26.2"
 # How long after Cinnamon starts the crash is looked for: it came 5 seconds
 # in, every time it was seen.

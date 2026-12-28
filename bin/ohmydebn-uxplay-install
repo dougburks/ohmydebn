@@ -16,7 +16,7 @@ mapfile -t MISSING < <(/usr/share/ohmydebn/bin/ohmydebn-uxplay-installed --missi
 if [ ${#MISSING[@]} -gt 0 ]; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
-    if dpkg -s "uxplay" >/dev/null 2>&1; then
+    if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "uxplay"; then
       echo "UxPlay AirPlay Receiver is installed but is missing packages it needs: ${MISSING[*]}"
       echo
       echo "Continuing will install them from your existing distro repo."

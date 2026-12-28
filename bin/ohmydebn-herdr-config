@@ -23,7 +23,7 @@ set -euo pipefail
 
 STATE=~/.local/state/ohmydebn-config/herdr-version-check-off
 
-dpkg -s herdr >/dev/null 2>&1 || exit 0
+/usr/share/ohmydebn/bin/ohmydebn-pkg-installed herdr || exit 0
 
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/herdr/config.toml"
 SETTING='# Set by OhMyDebn: herdr is updated through apt (ohmydebn-update).

@@ -8,7 +8,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
 fi
 
 # Nothing to do when it's already installed.
-if ! dpkg -s "localsend" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "localsend"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "LocalSend is not currently installed."

@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "ohmydebn-pi-coding-agent" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-pi-coding-agent"; then
   /usr/share/ohmydebn/bin/ohmydebn-show-logo
   # A failed install would otherwise end the script here (set -e) and close
   # the terminal before its error could be read.
@@ -23,7 +23,7 @@ if ! dpkg -s "ohmydebn-pi-coding-agent" >/dev/null 2>&1; then
   fi
   /usr/share/ohmydebn/bin/ohmydebn-show-done
 fi
-if dpkg -s "ohmydebn-pi-coding-agent" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-pi-coding-agent"; then
   mkdir -p ~/pi-sessions && cd "$(mktemp -d ~/pi-sessions/session-XXXXXX)"
   # apt updates the packaged Pi, so its startup check for new versions
   # only tells the user to run `pi update`, which can't update this copy

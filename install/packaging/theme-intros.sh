@@ -23,7 +23,7 @@ if [ ! -f $THEME_INTROS_STATE ]; then
   else
     /usr/share/ohmydebn/bin/ohmydebn-headline "Installing theme intros"
     /usr/share/ohmydebn/bin/ohmydebn-pkg-install-optional $THEME_INTROS_PACKAGE || true
-    if dpkg -s $THEME_INTROS_PACKAGE >/dev/null 2>&1; then
+    if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed $THEME_INTROS_PACKAGE; then
       sudo mkdir -p $THEME_INTROS_STATE_DIR
       sudo touch $THEME_INTROS_STATE
     fi

@@ -7,7 +7,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
   SKIP_PROMPT=true
 fi
 
-if ! dpkg -s "rclone" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "rclone"; then
   # Not every supported distro has it (see ohmydebn-pkg-available).
   /usr/share/ohmydebn/bin/ohmydebn-pkg-available rclone "rclone" || exit 1
 

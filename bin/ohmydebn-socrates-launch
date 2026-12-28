@@ -25,6 +25,6 @@ if ! /usr/share/ohmydebn/bin/ohmydebn-podman-installed; then
   fi
   /usr/share/ohmydebn/bin/ohmydebn-show-done
 fi
-if dpkg -s "podman" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "podman"; then
   exec /usr/share/ohmydebn/bin/ohmydebn-socrates-run
 fi

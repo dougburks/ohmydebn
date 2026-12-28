@@ -8,7 +8,7 @@ set -euo pipefail
 # terminal - the shape the `codex` shell alias needs, matching how the
 # `pi` alias runs ohmydebn-pi-cli in-place instead of opening a window.
 
-if ! dpkg -s "ohmydebn-codex-cli" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-codex-cli"; then
   /usr/share/ohmydebn/bin/ohmydebn-codex-install
 fi
 

@@ -7,7 +7,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
   SKIP_PROMPT=true
 fi
 
-if ! dpkg -s "ohmydebn-oh-my-pi" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-oh-my-pi"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Oh My Pi is not currently installed."

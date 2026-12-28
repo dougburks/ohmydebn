@@ -9,11 +9,11 @@ set -euo pipefail
 # is decided before Firefox runs, never from how Firefox exits: a Firefox
 # that crashed used to read as "not installed" and opened the installer.
 firefox_binary() {
-  if dpkg -s "firefox-esr" >/dev/null 2>&1; then
+  if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "firefox-esr"; then
     echo /usr/bin/firefox-esr
   elif snap list firefox >/dev/null 2>&1; then
     echo /snap/bin/firefox
-  elif dpkg -s "firefox" >/dev/null 2>&1; then
+  elif /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "firefox"; then
     echo /usr/bin/firefox
   else
     return 1

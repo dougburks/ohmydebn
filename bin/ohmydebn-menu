@@ -742,7 +742,7 @@ pick_ohmydebn_channel() {
 
 pick_claude_code_channel() {
   local current stable_item latest_item
-  if ! dpkg -s claude-code >/dev/null 2>&1; then
+  if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed claude-code; then
     command -v notify-send >/dev/null 2>&1 &&
       notify-send -i ohmydebn "OhMyDebn" "Claude Code isn't installed. Install it from Apps > AI." -t 3000
     return

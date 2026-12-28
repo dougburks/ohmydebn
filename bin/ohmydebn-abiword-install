@@ -7,7 +7,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
   SKIP_PROMPT=true
 fi
 
-if ! dpkg -s "abiword" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "abiword"; then
   # Not every supported distro has it (see ohmydebn-pkg-available).
   /usr/share/ohmydebn/bin/ohmydebn-pkg-available abiword "AbiWord" || exit 1
 

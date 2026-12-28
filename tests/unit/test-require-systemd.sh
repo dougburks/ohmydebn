@@ -43,7 +43,8 @@ STUB
 mock_log "$stub \$*"
 STUB
   done
-  cp "$REPO_ROOT/bin/ohmydebn-require-systemd" "$MOCK_BIN/"
+  cp "$(with_pkg_stub "$REPO_ROOT/bin/ohmydebn-require-systemd")" "$MOCK_BIN/ohmydebn-require-systemd"
+  chmod +x "$MOCK_BIN/ohmydebn-require-systemd"
   for script in ohmydebn-tailscale ohmydebn-tailscale-install ohmydebn-cloudflare-warp ohmydebn-cloudflare-warp-install; do
     sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g; s#^SYSTEMD_DIR=.*#SYSTEMD_DIR=$SYSTEMD_DIR#; s#/usr/bin/tailscale systray#$MOCK_BIN/tailscale systray#; s#/bin/warp-taskbar#$MOCK_BIN/warp-taskbar#" \
       "$REPO_ROOT/bin/$script" >"$MOCK_DIR/$script"

@@ -34,7 +34,8 @@ if [[ $# -eq 0 ]]; then
 fi
 
 # Query every requested package's install status in one dpkg-query call
-# instead of one `dpkg -s` per package - each `dpkg -s` call costs ~20ms of
+# instead of one ohmydebn-pkg-installed per package - each such call costs
+# ~20ms of
 # pure process-spawn overhead, so checking ~60 packages (which this script
 # does twice, once up front and once after installing) was costing multiple
 # seconds on every single ohmydebn-update run even when nothing had changed.
@@ -106,7 +107,7 @@ if [[ ${#TO_INSTALL[@]} -gt 0 ]]; then
     # fall back to installing one at a time so a single bad interaction
     # doesn't block the rest of the batch.
     for PACKAGE in "${AVAILABLE[@]}"; do
-      if ! dpkg -s "$PACKAGE" >/dev/null 2>&1; then
+      if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$PACKAGE"; then
         if ! install_one "$PACKAGE"; then
           echo "ohmydebn: failed to install '$PACKAGE', skipping." >&2
         fi

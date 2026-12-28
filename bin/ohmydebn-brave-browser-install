@@ -11,7 +11,7 @@ fi
 # Brave variant): it adds Brave's apt source only when no source for it
 # exists yet, so a distro that already ships Brave from Brave's own
 # repository (LCOS, via its brave.list) never gets a duplicate source.
-if ! dpkg -s "brave-browser" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "brave-browser"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Brave Browser is not currently installed."
@@ -62,7 +62,7 @@ fi
 # for a user who has never run it: an existing profile is theirs and is
 # never overwritten. Used to be gated on the package being absent instead,
 # which skipped it entirely on a distro that ships Brave Browser.
-if dpkg -s "brave-browser" >/dev/null 2>&1 && [ ! -d ~/.config/BraveSoftware/Brave-Browser ]; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "brave-browser" && [ ! -d ~/.config/BraveSoftware/Brave-Browser ]; then
   mkdir -p ~/.config/BraveSoftware
   cp -av /usr/share/ohmydebn/config/BraveSoftware/Brave-Browser ~/.config/BraveSoftware/
 fi

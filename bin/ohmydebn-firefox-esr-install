@@ -19,8 +19,8 @@ fi
 # Installed means firefox-esr, or the distro's own firefox deb - not
 # Ubuntu's stub, whose Firefox is a snap.
 firefox_installed() {
-  dpkg -s firefox-esr >/dev/null 2>&1 && return 0
-  dpkg -s firefox >/dev/null 2>&1 && ! snap list firefox >/dev/null 2>&1
+  /usr/share/ohmydebn/bin/ohmydebn-pkg-installed firefox-esr && return 0
+  /usr/share/ohmydebn/bin/ohmydebn-pkg-installed firefox && ! snap list firefox >/dev/null 2>&1
 }
 
 if ! firefox_installed; then

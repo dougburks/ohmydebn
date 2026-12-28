@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "velo" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "velo"; then
   /usr/share/ohmydebn/bin/ohmydebn-show-logo
   # A failed install would otherwise end the script here (set -e) and close
   # the terminal before its error could be read.
@@ -18,7 +18,7 @@ if ! dpkg -s "velo" >/dev/null 2>&1; then
   fi
   /usr/share/ohmydebn/bin/ohmydebn-show-done
 fi
-if dpkg -s "velo" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "velo"; then
   # Not exec'd: when velo quits it prints the last run's result, which the
   # window would otherwise take with it as it closed.
   /usr/bin/velo || true

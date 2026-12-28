@@ -15,7 +15,7 @@
 CHRONY_SYSTEM_STATE_DIR=/var/lib/ohmydebn
 CHRONY_SYSTEM_STATE=$CHRONY_SYSTEM_STATE_DIR/chrony-enabled
 CHRONY_SYSTEMD_DIR="${OHMYDEBN_TEST_SYSTEMD_DIR:-/run/systemd/system}"
-if [ ! -f $CHRONY_SYSTEM_STATE ] && dpkg -s chrony >/dev/null 2>&1; then
+if [ ! -f $CHRONY_SYSTEM_STATE ] && /usr/share/ohmydebn/bin/ohmydebn-pkg-installed chrony; then
   if [ -d "$CHRONY_SYSTEMD_DIR" ]; then
     # Running now isn't enough: disabled, it wouldn't start after a reboot.
     if ! systemctl is-enabled --quiet chrony 2>/dev/null || ! pgrep -x chronyd >/dev/null 2>&1; then

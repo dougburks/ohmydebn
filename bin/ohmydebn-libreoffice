@@ -2,10 +2,10 @@
 
 set -euo pipefail
 
-if ! dpkg -s "libreoffice" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "libreoffice"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "LibreOffice" /usr/share/ohmydebn/bin/ohmydebn-libreoffice-install
 fi
 
-if dpkg -s "libreoffice" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "libreoffice"; then
   /usr/bin/libreoffice
 fi

@@ -5,10 +5,10 @@
 
 set -euo pipefail
 
-if ! dpkg -s "opencode" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "opencode"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "OpenCode Desktop" /usr/share/ohmydebn/bin/ohmydebn-opencode-desktop-install
 fi
 
-if dpkg -s "opencode" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "opencode"; then
   exec /opt/OpenCode/ai.opencode "$@"
 fi

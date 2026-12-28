@@ -100,7 +100,7 @@ case "${1:-}" in
   ;;
 --list-installed)
   for name in "${ALL_NAMES[@]}"; do
-    if dpkg -s "$(package_of "$name")" >/dev/null 2>&1; then
+    if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$(package_of "$name")"; then
       printf '%s\t%s\n' "$name" "$(display_name "$name")"
     fi
   done
@@ -123,14 +123,14 @@ NAME="$1"
 # ohmydebn-ai offers the list of them instead.
 has_default() {
   [[ -f "$DEFAULT_AI_FILE" && "$(current_default)" == "$(<"$DEFAULT_AI_FILE")" ]] ||
-    dpkg -s "$(package_of opencode)" >/dev/null 2>&1
+    /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$(package_of opencode)"
 }
 
 if [[ "$ASK" == true ]]; then
   [[ "$(current_default)" == "$NAME" ]] && exit 0
   # Only offer what actually got installed: an installer that failed
   # partway may still reach this question.
-  dpkg -s "$(package_of "$NAME")" >/dev/null 2>&1 || exit 0
+  /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$(package_of "$NAME")" || exit 0
 fi
 
 # With no default in effect, the one just installed becomes it without

@@ -230,7 +230,7 @@ mapfile -t ALL_KNOWN_PKGS < <( (extract_dependencies_sh_packages
   extract_fpm_hard_depends) | sort -u)
 CHECKED=0
 for f in "$REPO_ROOT"/install/config/*.sh; do
-  name=$(grep -m1 -oP '(?<=dpkg -s ")[^"]+' "$f" || true)
+  name=$(grep -m1 -oP '(?<=ohmydebn-pkg-installed ")[^"]+' "$f" || true)
   [[ -z "$name" ]] && continue
   CHECKED=$((CHECKED + 1))
   # A config script for an optional package (chromium.sh, now that Brave
@@ -242,11 +242,30 @@ for f in "$REPO_ROOT"/install/config/*.sh; do
   # reporting a name that's there as missing.
   if ! grep -qxF "$name" <<<"$(printf '%s\n' "${ALL_KNOWN_PKGS[@]}")" &&
     [[ ! -x "$REPO_ROOT/bin/ohmydebn-$name-install" ]]; then
-    echo "  FAIL - $(basename "$f") guards on \`dpkg -s \"$name\"\`, but '$name' isn't in dependencies.sh, power-user.sh, or build-package-ohmydebn.sh, and has no bin/ohmydebn-$name-install"
+    echo "  FAIL - $(basename "$f") guards on \"$name\", but '$name' isn't in dependencies.sh, power-user.sh, or build-package-ohmydebn.sh, and has no bin/ohmydebn-$name-install"
     FAIL=$((FAIL + 1))
   fi
 done
 echo "  checked $CHECKED guarded config files"
+
+# -- scripts ask ohmydebn-pkg-installed whether a package is installed --
+# `dpkg -s` also succeeds for a package removed without being purged, so an
+# app removed with `apt remove` could never be installed from the menu again.
+# The exceptions: the -remove scripts (purging what's left of a removed app
+# is their job, as is Microsoft's setup package for PowerShell), and the
+# checks for the ohmydebn package itself, which can run without the helper
+# (it leaves nothing behind when removed, so dpkg -s is right about it).
+
+echo
+echo "-- installed packages are checked with ohmydebn-pkg-installed --"
+while IFS=: read -r f line code; do
+  [[ "$code" =~ ^[[:space:]]*# ]] && continue
+  [[ "$f" == bin/ohmydebn-*-remove ]] && continue
+  [[ "$code" == *"dpkg -s packages-microsoft-prod"* || "$code" == *'dpkg -s "ohmydebn"'* ]] && continue
+  echo "  FAIL - $f:$line uses dpkg -s; use ohmydebn-pkg-installed"
+  FAIL=$((FAIL + 1))
+done < <(cd "$REPO_ROOT" && grep -rnI 'dpkg -s ' bin install install.sh ohmydebn.sh)
+echo "  checked $(grep -rlI 'ohmydebn-pkg-installed' "$REPO_ROOT/bin" "$REPO_ROOT/install" | wc -l) scripts that ask it"
 
 # -- check 8: every ohmydebn-menu case arm can actually match its own menu --
 #

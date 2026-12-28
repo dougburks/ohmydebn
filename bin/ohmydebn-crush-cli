@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "crush" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "crush"; then
   /usr/share/ohmydebn/bin/ohmydebn-crush-install
 fi
 

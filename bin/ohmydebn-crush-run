@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "crush" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "crush"; then
   /usr/share/ohmydebn/bin/ohmydebn-show-logo
   # A failed install would otherwise end the script here (set -e) and close
   # the terminal before its error could be read.
@@ -19,7 +19,7 @@ if ! dpkg -s "crush" >/dev/null 2>&1; then
   /usr/share/ohmydebn/bin/ohmydebn-show-done
 fi
 
-if dpkg -s "crush" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "crush"; then
   mkdir -p ~/crush-sessions && cd "$(mktemp -d ~/crush-sessions/session-XXXXXX)"
   exec /usr/bin/crush
 fi

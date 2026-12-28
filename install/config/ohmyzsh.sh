@@ -1,6 +1,6 @@
 #!/bin/bash
 
-if ! dpkg -s "zsh" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "zsh"; then
   return 0
 fi
 

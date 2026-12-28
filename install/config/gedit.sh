@@ -1,6 +1,6 @@
 #!/bin/bash
 
-if ! dpkg -s "gedit" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "gedit"; then
   return 0
 fi
 

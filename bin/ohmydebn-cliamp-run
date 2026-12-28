@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "cliamp" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "cliamp"; then
   /usr/share/ohmydebn/bin/ohmydebn-show-logo
   # A failed install would otherwise end the script here (set -e) and close
   # the terminal before its error could be read.
@@ -19,6 +19,6 @@ if ! dpkg -s "cliamp" >/dev/null 2>&1; then
   fi
   /usr/share/ohmydebn/bin/ohmydebn-show-done
 fi
-if dpkg -s "cliamp" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "cliamp"; then
   exec /usr/bin/cliamp
 fi

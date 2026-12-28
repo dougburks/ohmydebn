@@ -34,7 +34,7 @@ mock_bin sudo <<'EOF'
 echo "$*" >>"$MOCK_CALLS"
 exit 0
 EOF
-PATH="$(mock_path)" bash "$SCRIPT" --skip-prompt </dev/null >/dev/null 2>&1
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" --skip-prompt </dev/null >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "large glob match: still detected and purged despite SIGPIPE risk" "$CALLS" "purge libreoffice*"
 mock_cleanup
@@ -56,7 +56,7 @@ mock_bin sudo <<'EOF'
 echo "$*" >>"$MOCK_CALLS"
 exit 0
 EOF
-PATH="$(mock_path)" bash "$SCRIPT" --skip-prompt </dev/null >/dev/null 2>&1
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" --skip-prompt </dev/null >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "batching: brasero and firefox* purged in one call" "$CALLS" "purge brasero firefox*"
 mock_cleanup
@@ -112,7 +112,7 @@ if [[ "$1" == "/usr/bin/apt" && "$3" == "purge" ]]; then
 fi
 exit 0
 EOF
-PATH="$(mock_path)" bash "$SCRIPT" --skip-prompt </dev/null >/dev/null 2>&1
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" --skip-prompt </dev/null >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "purge batch failure: attempted as one batch first" "$CALLS" "purge brasero firefox*"
 assert_contains "purge batch failure: falls back to brasero alone" "$CALLS" "purge brasero
@@ -363,7 +363,7 @@ echo "$*" >>"$MOCK_CALLS"
 exit 0
 EOF
 echo "ID=kali" >"$MOCK_DIR/os-release"
-OHMYDEBN_TEST_OS_RELEASE="$MOCK_DIR/os-release" PATH="$(mock_path)" bash "$SCRIPT" --skip-prompt </dev/null >/dev/null 2>&1
+OHMYDEBN_TEST_OS_RELEASE="$MOCK_DIR/os-release" PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" --skip-prompt </dev/null >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "Kali: brasero still purged" "$CALLS" "purge brasero"
 assert_not_contains "Kali: firefox* left alone" "$CALLS" "firefox*"

@@ -2,11 +2,11 @@
 
 set -euo pipefail
 
-if ! dpkg -s "chatgpt" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "chatgpt"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "ChatGPT" /usr/share/ohmydebn/bin/ohmydebn-chatgpt-install
 fi
 
-if dpkg -s "chatgpt" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "chatgpt"; then
   # "$@" lets ohmydebn-ai-cli pass a directory to open (e.g. $PWD) while
   # every other caller (menu picks, ohmydebn-ai) still runs with no args.
   /usr/bin/chatgpt "$@"

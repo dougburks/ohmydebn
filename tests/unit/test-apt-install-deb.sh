@@ -115,6 +115,7 @@ STUB
 mock_log "ohmydebn-vscode-telemetry-off $*"
 STUB
   ln -s "$MOCK_BIN/ohmydebn-vscode-telemetry-off" "$MOCK_DIR/root/usr/share/ohmydebn/bin/ohmydebn-vscode-telemetry-off"
+  stub_pkg_installed "$MOCK_DIR/root/usr/share/ohmydebn/bin"
   sed "s#/usr/share/ohmydebn#$MOCK_DIR/root/usr/share/ohmydebn#g" "$REPO_ROOT/bin/$2" >"$MOCK_DIR/installer"
 }
 

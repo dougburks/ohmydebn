@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "ohmydebn-grok-build" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-grok-build"; then
   /usr/share/ohmydebn/bin/ohmydebn-grok-install
 fi
 

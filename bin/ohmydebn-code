@@ -2,11 +2,11 @@
 
 set -euo pipefail
 
-if ! dpkg -s "code" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "code"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "VSCode" /usr/share/ohmydebn/bin/ohmydebn-code-install
 fi
 
-if dpkg -s "code" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "code"; then
   # "$@" lets ohmydebn-ai-cli pass a directory to open (e.g. $PWD) while
   # every other caller (menu picks, ohmydebn-ai) still runs with no args.
   /usr/bin/code "$@"

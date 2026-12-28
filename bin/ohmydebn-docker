@@ -6,7 +6,7 @@ set -euo pipefail
 # docker.io only recommends, so an install with recommends off (MX Linux)
 # had the daemon alone. The installer finishes one like that.
 docker_installed() {
-  dpkg -s "docker.io" >/dev/null 2>&1 && [ -x /usr/bin/docker ]
+  /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "docker.io" && [ -x /usr/bin/docker ]
 }
 
 if ! docker_installed; then

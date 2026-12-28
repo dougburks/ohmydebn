@@ -44,7 +44,7 @@ if [ "$SKIP_PROMPT" = false ] && [ "$LIST_ONLY" = false ]; then
   read -r
 fi
 
-# dpkg -l (unlike dpkg -s) supports glob patterns like "firefox*", so it
+# dpkg -l (unlike ohmydebn-pkg-installed) supports glob patterns like "firefox*", so it
 # works for both exact package names and the wildcard entries below.
 # Output is captured into a variable rather than piped straight into
 # grep -q: packages with many matches (libreoffice's dozens of sub-packages
@@ -177,7 +177,7 @@ TO_REMOVE=()
 if [ "$DISTRO_ONLY" = false ]; then
   for ENTRY in "${DEDICATED[@]}"; do
     IFS='|' read -r PACKAGE SCRIPT NAME <<<"$ENTRY"
-    if dpkg -s "$PACKAGE" >/dev/null 2>&1; then
+    if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$PACKAGE"; then
       TO_REMOVE+=("$SCRIPT")
       NAMES+=("$NAME")
     fi

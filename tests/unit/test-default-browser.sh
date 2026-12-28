@@ -222,6 +222,7 @@ EOF2
   # chromium.sh's headline call is patched to the scratch root too - it has
   # to exist there, or `set -e` in the installer ends the seed step early.
   ln -s "$MOCK_BIN/ohmydebn-headline" "$ROOT/usr/share/ohmydebn/bin/ohmydebn-headline"
+  stub_pkg_installed "$ROOT/usr/share/ohmydebn/bin"
   mock_set_default_logger
   sed "s#/usr/share/ohmydebn#$ROOT/usr/share/ohmydebn#g; s#/etc/os-release#$ROOT/etc/os-release#g" \
     "$REPO_ROOT/bin/ohmydebn-chromium-install" >"$MOCK_DIR/chromium-install.sh"
@@ -343,6 +344,7 @@ EOF2
 #!/bin/bash
 echo x86_64
 EOF2
+  stub_pkg_installed "$ROOT/usr/share/ohmydebn/bin"
   sed "s#/usr/share/ohmydebn#$ROOT/usr/share/ohmydebn#g" "$REPO_ROOT/bin/$1" >"$MOCK_DIR/installer.sh"
 }
 # (installer/label rather than script/name: setup() loops over globals of

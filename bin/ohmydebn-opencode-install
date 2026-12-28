@@ -9,7 +9,7 @@ fi
 
 # Check to see if new package is installed
 NEWLY_INSTALLED=false
-if ! dpkg -s "ohmydebn-opencode-cli" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-opencode-cli"; then
   NEWLY_INSTALLED=true
   if [ "$SKIP_PROMPT" = false ]; then
     echo

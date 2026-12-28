@@ -6,7 +6,7 @@
 # ohmydebn-neovim - so Neovim downloads nothing on its own, and plugins
 # change only when OhMyDebn ships a new tested set.
 NVIM_SEED=/usr/lib/ohmydebn-neovim-plugins
-if dpkg -s "ohmydebn-neovim-plugins" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-neovim-plugins"; then
 
   NVIM_CONFIG_DIR=~/.config/nvim
   NVIM_DATA_DIR=~/.local/share/nvim

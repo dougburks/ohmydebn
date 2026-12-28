@@ -15,7 +15,7 @@ SYSTEMD_DIR=/run/systemd/system
 XSESSION_D=/etc/X11/Xsession.d
 GUARD_SRC=/usr/share/ohmydebn/config/xrdp/45ohmydebn-xrdp-session-guard
 
-if ! dpkg -s "xrdp" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "xrdp"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Remote Desktop (XRDP) is not currently installed."

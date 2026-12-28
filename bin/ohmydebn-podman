@@ -8,7 +8,7 @@ if ! /usr/share/ohmydebn/bin/ohmydebn-podman-installed; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Podman" /usr/share/ohmydebn/bin/ohmydebn-podman-install
 fi
 
-if dpkg -s "podman" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "podman"; then
   # Podman has no GUI, so "launching" it means opening a terminal already
   # running --help - a starting point for whatever subcommand the user
   # actually needs - then dropping into an interactive shell in that same

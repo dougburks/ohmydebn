@@ -8,7 +8,7 @@ set -euo pipefail
 # existing terminal - the shape the `c` shell alias needs, matching
 # ohmydebn-pi-cli's relationship to ohmydebn-pi.
 
-if ! dpkg -s "ohmydebn-opencode-cli" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-opencode-cli"; then
   /usr/share/ohmydebn/bin/ohmydebn-opencode-install
 fi
 

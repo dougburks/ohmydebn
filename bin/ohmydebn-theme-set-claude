@@ -39,7 +39,7 @@ fi
 # `claude` installed some other way, counts. (~/.claude itself exists
 # either way - OhMyDebn links its skill in there for when Claude Code
 # arrives - so it's no sign Claude Code is installed.)
-if ! dpkg -s claude-code >/dev/null 2>&1 && ! command -v claude >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed claude-code && ! command -v claude >/dev/null 2>&1; then
   exit 0
 fi
 

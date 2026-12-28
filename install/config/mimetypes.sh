@@ -14,9 +14,9 @@
 # handed on is still "chromium"; ohmydebn-browser-set-default resolves the
 # snap's own binary and desktop id itself.
 BROWSER_PKG=""
-if dpkg -s brave-origin >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed brave-origin; then
   BROWSER_PKG=brave-origin
-elif dpkg -s chromium >/dev/null 2>&1 || snap list chromium >/dev/null 2>&1; then
+elif /usr/share/ohmydebn/bin/ohmydebn-pkg-installed chromium || snap list chromium >/dev/null 2>&1; then
   BROWSER_PKG=chromium
 fi
 

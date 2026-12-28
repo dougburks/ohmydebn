@@ -21,7 +21,7 @@ if [ ${#MISSING[@]} -eq 0 ]; then
 else
   if [ "$SKIP_PROMPT" = false ]; then
     echo
-    if dpkg -s "podman" >/dev/null 2>&1; then
+    if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "podman"; then
       echo "Podman is installed but is missing packages rootless mode needs: ${MISSING[*]}"
       echo
       echo "Continuing will install them from your existing distro repo."

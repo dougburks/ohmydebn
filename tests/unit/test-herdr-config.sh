@@ -31,7 +31,7 @@ EOF2
 #!/bin/bash
 mock_log "herdr $*"
 EOF2
-  sed "s#/usr/bin/herdr#$MOCK_BIN/herdr#g" "$REPO_ROOT/bin/ohmydebn-herdr-config" >"$MOCK_DIR/herdr-config"
+  sed "s#/usr/bin/herdr#$MOCK_BIN/herdr#g; s#/usr/share/ohmydebn/bin#$MOCK_BIN#g" "$REPO_ROOT/bin/ohmydebn-herdr-config" >"$MOCK_DIR/herdr-config"
   SCRATCH_HOME=$(mktemp -d)
   CONFIG="$SCRATCH_HOME/.config/herdr/config.toml"
   STATE="$SCRATCH_HOME/.local/state/ohmydebn-config/herdr-version-check-off"

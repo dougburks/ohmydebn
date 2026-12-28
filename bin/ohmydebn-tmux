@@ -9,10 +9,10 @@
 
 set -euo pipefail
 
-if ! dpkg -s "tmux" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "tmux"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "tmux" /usr/share/ohmydebn/bin/ohmydebn-tmux-install
 fi
 
-if dpkg -s "tmux" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "tmux"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal "tmux" "tmux new-session -A -s main"
 fi

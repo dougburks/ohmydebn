@@ -8,7 +8,7 @@ set -euo pipefail
 # `pi` shell alias needs, matching how the `c` alias runs opencode-cli
 # in-place instead of opening a window for it.
 
-if ! dpkg -s "ohmydebn-pi-coding-agent" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-pi-coding-agent"; then
   /usr/share/ohmydebn/bin/ohmydebn-pi-install
 fi
 

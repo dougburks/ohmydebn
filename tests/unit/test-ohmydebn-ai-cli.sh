@@ -129,7 +129,7 @@ EOF
 #!/bin/bash
 echo "$mock_name \$*" >>"\$MOCK_CALLS"
 EOF
-  sed "s#$real_bin_path#$MOCK_BIN/$mock_name#g" "$script" >"$MOCK_DIR/patched"
+  sed "s#$real_bin_path#$MOCK_BIN/$mock_name#g; s#/usr/share/ohmydebn/bin#$MOCK_BIN#g" "$script" >"$MOCK_DIR/patched"
   chmod +x "$MOCK_DIR/patched"
   : >"$MOCK_CALLS"
   PATH="$(mock_path)" bash "$MOCK_DIR/patched" /some/dir >/dev/null 2>&1

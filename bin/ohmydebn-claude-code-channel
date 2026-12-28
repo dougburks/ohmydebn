@@ -46,7 +46,7 @@ stable | latest) ;;
 esac
 TARGET="$1"
 
-if ! dpkg -s "claude-code" >/dev/null 2>&1 || [[ ! -f "$LIST_FILE" ]]; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "claude-code" || [[ ! -f "$LIST_FILE" ]]; then
   echo
   echo "Claude Code isn't installed. Install it first: OhMyDebn Menu > Apps > AI."
   exit 1

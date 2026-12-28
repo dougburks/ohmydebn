@@ -2,10 +2,10 @@
 
 set -euo pipefail
 
-if ! dpkg -s "helium-bin" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "helium-bin"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Helium" /usr/share/ohmydebn/bin/ohmydebn-helium-bin-install
 fi
 
-if dpkg -s "helium-bin" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "helium-bin"; then
   /usr/bin/helium
 fi

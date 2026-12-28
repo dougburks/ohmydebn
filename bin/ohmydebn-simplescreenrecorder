@@ -2,10 +2,10 @@
 
 set -euo pipefail
 
-if ! dpkg -s "simplescreenrecorder" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "simplescreenrecorder"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "SimpleScreenRecorder" /usr/share/ohmydebn/bin/ohmydebn-simplescreenrecorder-install
 fi
 
-if dpkg -s "simplescreenrecorder" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "simplescreenrecorder"; then
   /usr/bin/simplescreenrecorder
 fi

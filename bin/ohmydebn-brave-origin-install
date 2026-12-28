@@ -86,7 +86,9 @@ fi
 #       product analytics and its daily usage ping, both on by default,
 #       start off, as OhMyDebn's AI tools' usage data does. Profiles from
 #       before this get the same once from ohmydebn-brave-analytics-off.
-#       Both can be turned back on in brave://settings/privacy.
+#       Brave Origin's settings have no switch for either (Brave Browser's
+#       do); ohmydebn-docs' browser.md gives a command that turns them back
+#       on.
 if dpkg -s "brave-origin" >/dev/null 2>&1 && [ ! -d ~/.config/BraveSoftware/Brave-Origin ]; then
   mkdir -p ~/.config/BraveSoftware
   cp -av /usr/share/ohmydebn/config/BraveSoftware/Brave-Origin ~/.config/BraveSoftware/

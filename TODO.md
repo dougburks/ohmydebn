@@ -27,10 +27,6 @@ From `:checkhealth` on Neovim 0.12.7 in 4.20.0 testing. None is new in 4.20.0.
 - **Neovim announces its own updates.** `:checkhealth` reports "Nvim 0.13.0 is available" from an upstream release check. Only there, not at startup, but per AGENTS.md (apt updates it) the notice should go if Neovim has a switch for it. Look for one in `vim.health`'s System Info check, and do this with the Neovim 0.13 update (see "Updating Neovim or its plugins" in AGENTS.md).
 - **A harmless luarocks error.** lazy's health check shows a red ERROR for hererocks' `luarocks`, though it also says no plugin needs luarocks. Setting `rocks = { enabled = false }` in `config/nvim/lua/config/lazy.lua` removes it. Check how `build-package-ohmydebn-neovim-plugins.sh` uses that file, and how existing users' copies get the change, before editing it.
 
-## Brave Origin: comments say its analytics have a switch (4.21.0)
-
-Brave Origin's Settings > Privacy and security has no switch for product analytics (`brave.p3a.enabled`) or the daily usage ping (`brave.stats.reporting_enabled`), only for diagnostic reports; Brave Browser has all three. Found while making the 4.20.0 video, after the package was built, so only the docs were corrected then (`browser.md` gives a `jq` command to turn them back on). Three comments still say they can be turned back on in `brave://settings/privacy`: `bin/ohmydebn-brave-origin-install` (above the seed copy), `bin/ohmydebn-brave-analytics-off` (header) and `bin/ohmydebn-brave-browser-install` (true there, but check the wording). Point the Origin ones at `browser.md`'s command.
-
 ## Proposed, not yet agreed: removed-but-not-purged apps
 
 `dpkg -s` returns 0 for a package that was removed but not purged (state `rc`), so an installer that checks it can think an app is still installed. A helper such as `ohmydebn-pkg-installed`, built on `dpkg-query -W -f '${db:Status-Status}'`, would let installers and launchers check for `installed` instead. The `-remove` scripts would keep `dpkg -s`.

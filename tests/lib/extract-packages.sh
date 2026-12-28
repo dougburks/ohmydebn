@@ -20,15 +20,19 @@ extract_power_user_sh_packages() {
     tr -s ' \t' '\n' | grep -v '^\s*$'
 }
 
-# Package names purged by the main loop in ohmydebn-pkg-remove-all-optional
-# (the "for PACKAGE in ... ; do" list before "; do"). The file has a SECOND
-# "for PACKAGE in ...; do" loop further down (the dedicated-remove-script
-# loop), so the sed range must stop (`q`) at the first "; do" match rather
-# than running until the last one in the file.
+# Packages and patterns ohmydebn-pkg-remove-all-optional purges, from its
+# DISTRO_APPS and OHMYDEBN_APPS lists of "<package>|<name>" lines (firefox*,
+# which it adds separately, isn't among them).
 extract_removal_packages() {
-  sed -n '/^for PACKAGE in/,/; do/{p; /; do/q}' "$REMOVE_ALL_SH" |
-    sed '1s/^for PACKAGE in //; s/; do$//; s/\\$//' |
-    tr -s ' \t' '\n' | sed 's/^"//; s/"$//' | grep -v '^\s*$'
+  sed -n '/^\(DISTRO\|OHMYDEBN\)_APPS=(/,/^)/p' "$REMOVE_ALL_SH" |
+    sed -n 's/^  "\([^|"]*\)|.*/\1/p'
+}
+
+# The "<script>" of each "<package>|<script>|<name>" line in its DEDICATED
+# list: apps removed by their own ohmydebn-<script>-remove.
+extract_removal_scripts() {
+  sed -n '/^DEDICATED=(/,/^)/p' "$REMOVE_ALL_SH" |
+    sed -n 's/^  "[^|"]*|\([^|"]*\)|.*/\1/p'
 }
 
 # Category A hard --depends packages from the sibling fpm build repo, if present.

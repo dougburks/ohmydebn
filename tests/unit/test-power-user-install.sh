@@ -35,12 +35,16 @@ run() {
   STATUS=$?
 }
 
-setup "libreoffice
-thunderbird"
+setup "  LibreOffice
+  Thunderbird
+
+Packages that depend on them, or that only they needed, go too."
 run ""
 assert_contains "lists exactly what will be removed" "$OUTPUT" "These apps will be removed:
-  libreoffice
-  thunderbird"
+  LibreOffice
+  Thunderbird
+
+Packages that depend on them, or that only they needed, go too."
 assert_contains "says which apps are kept" "$OUTPUT" "Apps that only come from the OhMyDebn menu"
 assert_contains "and that listed apps go even if installed from the menu" "$OUTPUT" "removed even if you"
 assert_contains "asks first, defaulting to no" "$OUTPUT" "Continue? [y/N]"

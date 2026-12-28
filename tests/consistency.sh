@@ -93,22 +93,17 @@ SKIP_PROMPT_NAMES+=("${LOOP_NAMES[@]}")
 if grep -q 'ohmydebn-pkg-remove-all-optional --skip-prompt' "$POWER_USER_SH"; then
   SKIP_PROMPT_NAMES+=("ohmydebn-pkg-remove-all-optional")
 fi
-# ohmydebn-pkg-remove-all-optional's own second `for PACKAGE in` loop (the
-# first is the plain apt-purge glob list) re-invokes each app's dedicated
-# ohmydebn-<package>-remove script with --skip-prompt, since the user
-# already confirmed once at this script's own top-level prompt.
-mapfile -t REMOVE_ALL_PACKAGES < <(awk '/^for PACKAGE in/{n++} n==2{print; if (/; do$/) exit}' "$REMOVE_ALL_SH" |
-  sed '1s/^for PACKAGE in //; s/; do$//; s/\\$//' | tr -s ' \t' '\n' | grep -v '^\s*$')
-for pkg in "${REMOVE_ALL_PACKAGES[@]}"; do
-  SKIP_PROMPT_NAMES+=("ohmydebn-${pkg}-remove")
+# ohmydebn-pkg-remove-all-optional runs each app's own remove script with
+# --skip-prompt, since the user already confirmed once at its own prompt.
+# Finding none (or no packages) means its lists changed form and the
+# extraction no longer reads them, which once went unnoticed.
+mapfile -t REMOVE_ALL_SCRIPTS < <(extract_removal_scripts)
+for script in "${REMOVE_ALL_SCRIPTS[@]}"; do
+  SKIP_PROMPT_NAMES+=("ohmydebn-${script}-remove")
 done
-# Pi sits just outside that loop (its dpkg package name,
-# ohmydebn-pi-coding-agent, isn't the same string as its remove script's
-# ohmydebn-pi-remove, unlike every other entry the loop above handles) -
-# same explicit-grep exception already used above for
-# ohmydebn-pkg-remove-all-optional's own --skip-prompt invocation.
-if grep -q 'ohmydebn-pi-remove --skip-prompt' "$REMOVE_ALL_SH"; then
-  SKIP_PROMPT_NAMES+=("ohmydebn-pi-remove")
+if [[ ${#REMOVE_ALL_SCRIPTS[@]} -eq 0 || -z "$(extract_removal_packages)" ]]; then
+  echo "  FAIL - couldn't read the app lists in bin/ohmydebn-pkg-remove-all-optional (see tests/lib/extract-packages.sh)"
+  FAIL=$((FAIL + 1))
 fi
 CHECKED=0
 for name in "${SKIP_PROMPT_NAMES[@]}"; do

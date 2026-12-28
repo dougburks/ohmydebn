@@ -16,6 +16,7 @@ source $OHMYDEBN_INSTALL/config/gedit.sh
 source $OHMYDEBN_INSTALL/config/git.sh
 source $OHMYDEBN_INSTALL/config/herdr.sh
 source $OHMYDEBN_INSTALL/config/keepassxc.sh
+source $OHMYDEBN_INSTALL/config/lazygit.sh
 source $OHMYDEBN_INSTALL/config/logo.sh
 source $OHMYDEBN_INSTALL/config/menu.sh
 source $OHMYDEBN_INSTALL/config/panel-menu-launcher.sh

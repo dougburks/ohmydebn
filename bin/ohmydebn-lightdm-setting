@@ -1,0 +1,66 @@
+#!/bin/bash
+#
+# ohmydebn-lightdm-setting <key>: prints the value LightDM uses for a seat
+# setting (autologin-user, autologin-session, user-session...), the way
+# LightDM itself reads its configuration, or nothing if none is set.
+#
+# LightDM reads the *.conf files in /usr/share/lightdm/lightdm.conf.d,
+# /etc/xdg/lightdm/lightdm.conf.d and /etc/lightdm/lightdm.conf.d, each
+# folder in name order, then /etc/lightdm/lightdm.conf; a later setting
+# replaces an earlier one. Seat settings are in [Seat:*] (or the older
+# name [SeatDefaults]). A section for one seat, such as [Seat:seat0], is
+# ignored here: OhMyDebn never writes one, and distros don't ship one.
+#
+# --file prints, instead of the value, the file that sets it, for a
+# message that says where to change it.
+#
+# OHMYDEBN_LIGHTDM_ROOT puts a prefix before every path (the doctor's
+# --sysroot, and the unit tests).
+
+set -euo pipefail
+
+SHOW="value"
+if [ "${1:-}" = --file ]; then
+  SHOW="file"
+  shift
+fi
+if [ $# -ne 1 ]; then
+  echo "Usage: ohmydebn-lightdm-setting [--file] <key>" >&2
+  exit 2
+fi
+KEY="$1"
+ROOT="${OHMYDEBN_LIGHTDM_ROOT:-}"
+
+FILES=()
+for dir in /usr/share/lightdm/lightdm.conf.d /etc/xdg/lightdm/lightdm.conf.d /etc/lightdm/lightdm.conf.d; do
+  for f in "$ROOT$dir"/*.conf; do
+    [ -f "$f" ] && FILES+=("$f")
+  done
+done
+[ -f "$ROOT/etc/lightdm/lightdm.conf" ] && FILES+=("$ROOT/etc/lightdm/lightdm.conf")
+[ ${#FILES[@]} -gt 0 ] || exit 0
+
+# The glob above sorts each folder by name already. awk keeps the last
+# setting of the key inside a seat-wide section.
+awk -v key="$KEY" -v show="$SHOW" '
+  FNR == 1 { seat = 0 }
+  /^[[:space:]]*\[/ {
+    s = $0
+    gsub(/^[[:space:]]*\[|\][[:space:]]*$/, "", s)
+    seat = (s == "Seat:*" || s == "SeatDefaults")
+    next
+  }
+  seat && /^[[:space:]]*[^#;]/ {
+    line = $0
+    eq = index(line, "=")
+    if (eq == 0) next
+    k = substr(line, 1, eq - 1)
+    gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
+    if (k != key) next
+    v = substr(line, eq + 1)
+    gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+    value = v
+    file = FILENAME
+  }
+  END { if (show == "file") { if (file != "") print file } else if (value != "") print value }
+' "${FILES[@]}"

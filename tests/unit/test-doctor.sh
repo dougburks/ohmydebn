@@ -46,6 +46,7 @@ build_machine() {
   : >"$ROOT/etc/apt/sources.list.d/ohmydebn.sources"; echo key >"$ROOT/usr/share/keyrings/ohmydebn-keyring.gpg"
   echo "/usr/sbin/lightdm" >"$ROOT/etc/X11/default-display-manager"
   : >"$ROOT/etc/lightdm/lightdm.conf.d/50-ohmydebn-session.conf"
+  cp "$REPO_ROOT/bin/ohmydebn-lightdm-setting" "$OMD/bin/"
   : >"$ROOT/usr/share/cinnamon/extensions/gTile@OhMyDebn/metadata.json"
   : >"$H/.local/state/ohmydebn"; : >"$H/.local/state/ohmydebn-config/zshrc-20260116"
   echo hackerman >"$H/.config/ohmydebn/current/theme.name"
@@ -88,7 +89,8 @@ build_machine() {
   printf 'export ZSH="/usr/share/oh-my-zsh"\nsource $ZSH/oh-my-zsh.sh\n' >>"$H/.zshrc"
   : >"$ROOT/usr/share/oh-my-zsh/oh-my-zsh.sh"
   : >"$H/.local/share/applications/ohmydebn-menu.desktop"
-  : >"$ROOT/etc/modprobe.d/disable-algif-aead.conf"; : >"$ROOT/etc/modprobe.d/disable-esp4-esp6-rxrpc.conf"
+  echo "install algif_aead /bin/false" >"$ROOT/etc/modprobe.d/disable-algif-aead.conf"
+  printf 'install %s /bin/false\n' esp4 esp6 rxrpc >"$ROOT/etc/modprobe.d/disable-esp4-esp6-rxrpc.conf"
   printf 'ext4 1000 1 - Live 0x0\nvirtio_net 100 0 - Live 0x0\n' >"$ROOT/proc/modules"
   cat >"$OMD/bin/ohmydebn-ai-set-default" <<'EOF2'
 #!/bin/bash
@@ -526,6 +528,19 @@ assert_contains "defaults etc: unsynced clock caught" "$OUTPUT" "FAIL - clock sy
 assert_contains "defaults etc: waiting OhMyDebn updates listed" "$OUTPUT" "OhMyDebn updates available: ohmydebn ohmydebn-neovim - run: ohmydebn-update"
 mock_cleanup
 
+# --- a module block the user turned off, by emptying its file (for an IPsec VPN) ---
+build_machine yes
+: >"$ROOT/etc/modprobe.d/disable-esp4-esp6-rxrpc.conf"
+echo 'esp4 100 0 - Live 0x0' >>"$ROOT/proc/modules"
+run_doctor
+assert_contains "block turned off: noted" "$OUTPUT" "skip - kernel module blocks (turned off in /etc/modprobe.d/disable-esp4-esp6-rxrpc.conf)"
+assert_not_contains "block turned off: its module may be loaded" "$OUTPUT" "FAIL - vulnerable kernel modules blocked"
+assert_contains "block turned off: the other is still checked" "$OUTPUT" "ok - vulnerable kernel modules blocked"
+echo 'algif_aead 100 0 - Live 0x0' >>"$ROOT/proc/modules"
+run_doctor
+assert_contains "block turned off: the other's module still fails" "$OUTPUT" "(still loaded: algif_aead - reboot to unload)"
+mock_cleanup
+
 # --- a .zshrc still on the downloaded ~/.oh-my-zsh (one the update didn't move) ---
 build_machine yes
 sed -i 's#^export ZSH=.*#export ZSH="$HOME/.oh-my-zsh"#' "$H/.zshrc"
@@ -697,6 +712,50 @@ echo "/usr/bin/slim" >"$ROOT/etc/X11/default-display-manager"
 run_doctor MOCK_XSM=/usr/bin/startxfce4
 assert_eq "SLiM on XFCE: exits 1" "1" "$EXIT_CODE"
 assert_contains "SLiM on XFCE: names the wrong alternative" "$OUTPUT" "FAIL - SLiM: x-session-manager alternative is cinnamon-session (is: /usr/bin/startxfce4)"
+mock_cleanup
+
+# --- LightDM automatic login: the session it starts ---
+build_machine yes
+run_doctor
+assert_not_contains "LightDM, no automatic login: no autologin line" "$OUTPUT" "automatic login"
+printf '[Seat:*]\nautologin-user=%s\nautologin-session=plasma\n' "$(id -un)" >"$ROOT/etc/lightdm/lightdm.conf.d/50-autologin.conf"
+run_doctor
+assert_contains "LightDM, autologin into Plasma: noted with the file" "$OUTPUT" \
+  "skip - LightDM: automatic login starts Cinnamon (it starts plasma, set in /etc/lightdm/lightdm.conf.d/50-autologin.conf)"
+printf '[Seat:*]\nautologin-session=cinnamon\n' >"$ROOT/etc/lightdm/lightdm.conf.d/99-ohmydebn-autologin-session.conf"
+run_doctor
+assert_contains "LightDM, OhMyDebn's drop-in: ok" "$OUTPUT" "ok - LightDM: automatic login starts Cinnamon (cinnamon)"
+printf '[Seat:*]\nautologin-user=someone-else\nautologin-session=plasma\n' >"$ROOT/etc/lightdm/lightdm.conf.d/50-autologin.conf"
+rm "$ROOT/etc/lightdm/lightdm.conf.d/99-ohmydebn-autologin-session.conf"
+run_doctor
+assert_not_contains "LightDM, autologin for someone else: no autologin line" "$OUTPUT" "automatic login"
+mock_cleanup
+
+# --- GDM (Ubuntu): the user's AccountsService session is what GDM starts ---
+gdm_machine() {
+  build_machine yes
+  echo "/usr/sbin/gdm3" >"$ROOT/etc/X11/default-display-manager"
+  mock_bin busctl <<'EOF2'
+#!/bin/bash
+case "$*" in
+*FindUserById*)
+  [[ -n "${MOCK_NO_ACCOUNTS:-}" ]] && exit 1
+  echo 'o "/org/freedesktop/Accounts/User1000"' ;;
+*get-property*) echo "s \"${MOCK_GDM_SESSION:-}\"" ;;
+esac
+EOF2
+}
+gdm_machine
+run_doctor MOCK_GDM_SESSION=cinnamon
+assert_contains "GDM, Cinnamon remembered: ok" "$OUTPUT" "ok - GDM: your login session is Cinnamon (cinnamon)"
+assert_not_contains "GDM, Cinnamon remembered: no FAIL lines" "$OUTPUT" "FAIL -"
+run_doctor
+assert_eq "GDM, nothing remembered: exits 1" "1" "$EXIT_CODE"
+assert_contains "GDM, nothing remembered: says what happens and how to fix" "$OUTPUT" "FAIL - GDM: your login session is Cinnamon (none chosen, so GDM starts its default desktop"
+run_doctor MOCK_GDM_SESSION=ubuntu
+assert_contains "GDM, GNOME chosen: the user's choice, skipped" "$OUTPUT" "skip - GDM: your login session is Cinnamon (you chose ubuntu"
+run_doctor MOCK_NO_ACCOUNTS=1
+assert_contains "GDM, no AccountsService: skipped" "$OUTPUT" "skip - GDM: your login session is Cinnamon (AccountsService couldn't be asked)"
 mock_cleanup
 
 # --- no session bus (run over ssh): gsettings-backed checks skip rather than fail ---

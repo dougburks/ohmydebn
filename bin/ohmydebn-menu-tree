@@ -3,7 +3,7 @@
 # ohmydebn-menu-tree: parses bin/ohmydebn-menu's own source at runtime,
 # powering bin/ohmydebn-menu-picker's two views: the 11 top-level categories
 # (menu_tree_categories) and, once the user starts typing, every leaf action
-# across all ~25 nested show_*_menu functions flattened into
+# across all ~30 nested show_*_menu functions flattened into
 # "breadcrumb<TAB>target" rows (menu_tree_flatten). Sourced only (by
 # ohmydebn-menu-picker inside its `bash -c`, by ohmydebn-menu itself for menu_tree_paths'
 # breadcrumbs, and by tests/consistency.sh) - no set -e/-u/-o pipefail here, since those would
@@ -196,7 +196,7 @@ _mt_flatten_uncached() {
   done
 }
 
-# menu_tree_flatten() walks ~25 nested functions, and each label/arm it
+# menu_tree_flatten() walks ~30 nested functions, and each label/arm it
 # extracts costs a real subprocess fork (grep/sed) - measured at ~2 seconds
 # end to end on this machine, which is exactly the startup delay
 # ohmydebn-menu-picker was visibly paying on every single launch, not just

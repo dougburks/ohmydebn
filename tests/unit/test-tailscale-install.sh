@@ -57,7 +57,8 @@ mock_cleanup
 
 setup
 MOCK_UPDATE_FAILS=1 run
-assert_eq "apt update fails: fails" "100" "$STATUS"
+assert_eq "apt update fails: fails" "1" "$STATUS"
+assert_contains "apt update fails: the source is taken out again" "$CALLS" "sudo rm -f /etc/apt/sources.list.d/tailscale.list"
 assert_not_contains "apt update fails: nothing installed" "$CALLS" "apt -y install"
 assert_not_contains "apt update fails: nothing configured" "$CALLS" "tailscale set"
 mock_cleanup

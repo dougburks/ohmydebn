@@ -7,9 +7,9 @@
 # picker/-theme-carousel - neither has a shebang the shell-script loop
 # below would ever match, so without this second pass a syntax error in
 # either of them would ship completely unnoticed by this suite). No
-# infrastructure needed beyond the tools
-# themselves - confirmed these scripts' module-level code runs fine with no
-# real X display, so this needs no Xvfb either.
+# infrastructure needed beyond the tools themselves - confirmed these
+# scripts' module-level code runs fine with no real X display, so this
+# needs no Xvfb either.
 
 set -uo pipefail
 

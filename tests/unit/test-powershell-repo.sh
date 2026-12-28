@@ -142,6 +142,22 @@ OUT=$(MOCK_INSTALLED="powershell packages-microsoft-prod" migrate 2>&1)
 assert_eq "no OhMyDebn pin: PowerShell installed some other way, left alone" "" "$(cat "$MOCK_CALLS")"
 mock_cleanup
 
+# --- apt update fails during an install: the source is taken out again ---
+setup
+cat >"$MOCK_BIN/sudo.failing" <<'EOF'
+#!/bin/bash
+[[ "$*" == "/usr/bin/apt update" ]] && exit 100
+exec "$MOCK_BIN/sudo.real" "$@"
+EOF
+mv "$MOCK_BIN/sudo" "$MOCK_BIN/sudo.real"
+mv "$MOCK_BIN/sudo.failing" "$MOCK_BIN/sudo"
+chmod +x "$MOCK_BIN/sudo"
+OUT=$(MOCK_BIN="$MOCK_BIN" MOCK_INSTALLED="" run "$BIN/ohmydebn-powershell-install" --skip-prompt 2>&1); STATUS=$?
+assert_eq "apt update fails: the installer fails" "1" "$STATUS"
+assert_eq "apt update fails: the sources file is gone again" "no" "$(there "$LIST")"
+assert_not_contains "apt update fails: nothing installed" "$(cat "$MOCK_CALLS")" "apt -y install"
+mock_cleanup
+
 # --- remove: our files go, and only an installed setup package is purged ---
 setup
 MOCK_INSTALLED="" run "$BIN/ohmydebn-powershell-install" >/dev/null 2>&1

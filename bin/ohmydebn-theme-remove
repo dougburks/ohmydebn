@@ -2,6 +2,9 @@
 
 # ohmydebn-theme-remove: Remove a theme from OhMyDebn by name
 # Usage: ohmydebn-theme-remove <theme-name>
+#
+# Removing the theme in use switches to another: the shipped theme of the
+# same name if there is one, OhMyDebn's default if not.
 
 if [ -z "$1" ]; then
   if ! command -v gum >/dev/null 2>&1; then
@@ -38,5 +41,24 @@ if [ ! -d "$THEME_PATH" ]; then
   exit 1
 fi
 
+CURRENT_THEME_NAME=$(cat "$HOME/.config/ohmydebn/current/theme.name" 2>/dev/null)
+
 # Now remove the theme directory for THEME_NAME
-rm -rf "$THEME_PATH"
+rm -rf "$THEME_PATH" || exit 1
+
+# The desktop runs on a copy of the theme, so removing the one in use left it
+# looking the same with a theme that no longer existed: missing from the
+# picker, failing the doctor, and impossible to apply again. Done after the
+# removal, so that a user's own version of a shipped theme gives way to the
+# shipped one instead of being applied again. --no-intro: the theme picker
+# this is usually run from is still open, on top of where an intro would play.
+if [[ "$CURRENT_THEME_NAME" == "$THEME_NAME" ]]; then
+  NEW_THEME_NAME=ohmydebn
+  if [[ -f "/usr/share/ohmydebn-themes/$THEME_NAME/colors.toml" ]]; then
+    NEW_THEME_NAME="$THEME_NAME"
+  fi
+  if ! /usr/share/ohmydebn/bin/ohmydebn-theme-set --no-intro "$NEW_THEME_NAME"; then
+    echo "Removed '$THEME_NAME', but couldn't switch to '$NEW_THEME_NAME'. Choose a theme in the OhMyDebn Menu under Appearance > Theme." >&2
+    exit 1
+  fi
+fi

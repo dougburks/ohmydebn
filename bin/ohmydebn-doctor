@@ -228,11 +228,45 @@ case "$DM" in
   ;;
 */lightdm)
   check "LightDM: OhMyDebn user-session drop-in present" test -f "$SYSROOT/etc/lightdm/lightdm.conf.d/50-ohmydebn-session.conf"
+  # Automatic login starts the session LightDM's autologin-session names,
+  # whatever the drop-in says. OhMyDebn makes it Cinnamon once per machine;
+  # another desktop there since is the user's choice, so it's noted rather
+  # than failed, with the file to change.
+  LIGHTDM_SETTING="$OHMYDEBN/bin/ohmydebn-lightdm-setting"
+  if [ -x "$LIGHTDM_SETTING" ] &&
+    [ "$(OHMYDEBN_LIGHTDM_ROOT="$SYSROOT" "$LIGHTDM_SETTING" autologin-user 2>/dev/null || true)" = "$(id -un)" ]; then
+    AUTOLOGIN_SESSION=$(OHMYDEBN_LIGHTDM_ROOT="$SYSROOT" "$LIGHTDM_SETTING" autologin-session 2>/dev/null || true)
+    case "$AUTOLOGIN_SESSION" in
+    "") ;;
+    cinnamon*) ok "LightDM: automatic login starts Cinnamon ($AUTOLOGIN_SESSION)" ;;
+    *)
+      AUTOLOGIN_FILE=$(OHMYDEBN_LIGHTDM_ROOT="$SYSROOT" "$LIGHTDM_SETTING" --file autologin-session 2>/dev/null || true)
+      skip "LightDM: automatic login starts Cinnamon" "it starts $AUTOLOGIN_SESSION, set in ${AUTOLOGIN_FILE#"$SYSROOT"}"
+      ;;
+    esac
+  fi
   if [ -n "$XSM" ]; then
     if [ "$XSM" = "/usr/bin/cinnamon-session" ]; then ok "x-session-manager alternative is cinnamon-session"; else fail "x-session-manager alternative is cinnamon-session" "is: $XSM"; fi
   fi
   ;;
-*) skip "display manager session default" "no SLiM/LightDM-specific check for $DM" ;;
+*/gdm3 | */gdm)
+  # GDM starts the session AccountsService remembers for the user, and
+  # GNOME (or whatever GDM's default is) when none is: OhMyDebn sets it to
+  # Cinnamon at install. Another desktop chosen in the gear menu is the
+  # user's choice, so it's noted rather than failed.
+  ACCOUNT=$(busctl --system call org.freedesktop.Accounts /org/freedesktop/Accounts org.freedesktop.Accounts FindUserById x "$(id -u)" 2>/dev/null | sed -n 's/^o "\(.*\)"$/\1/p')
+  GDM_SESSION=$([ -n "$ACCOUNT" ] && busctl --system get-property org.freedesktop.Accounts "$ACCOUNT" org.freedesktop.Accounts.User Session 2>/dev/null | sed -n 's/^s "\(.*\)"$/\1/p')
+  if [ -z "$ACCOUNT" ]; then
+    skip "GDM: your login session is Cinnamon" "AccountsService couldn't be asked"
+  elif [ -z "$GDM_SESSION" ]; then
+    fail "GDM: your login session is Cinnamon" "none chosen, so GDM starts its default desktop; pick Cinnamon from the gear menu on the login screen, or run ohmydebn-update"
+  elif [[ "$GDM_SESSION" == cinnamon* ]]; then
+    ok "GDM: your login session is Cinnamon ($GDM_SESSION)"
+  else
+    skip "GDM: your login session is Cinnamon" "you chose $GDM_SESSION in the login screen's gear menu"
+  fi
+  ;;
+*) skip "display manager session default" "no SLiM/LightDM/GDM-specific check for $DM" ;;
 esac
 # The lock screen (Appearance > Lock Screen, ohmydebn-lock-screen-set).
 # With XScreenSaver chosen, Cinnamon runs ohmydebn-lock for every lock,
@@ -388,20 +422,33 @@ elif [ -f "$SYSROOT/run/reboot-required" ]; then
 fi
 # install/config/modprobe.sh blocks kernel modules with known exploitable
 # vulnerabilities from loading (algif_aead; esp4/esp6/rxrpc). A module
-# loaded before the block went in stays until a reboot.
+# loaded before the block went in stays until a reboot. An emptied file is
+# how a user who needs one of them turns its block off (vpn.md in the docs
+# says so), so that's noted, and its modules may be loaded.
 MISSING=()
 LOADED=()
+TURNED_OFF=()
 for conf in disable-algif-aead.conf disable-esp4-esp6-rxrpc.conf; do
-  [ -f "$SYSROOT/etc/modprobe.d/$conf" ] || MISSING+=("$conf")
+  if [ ! -f "$SYSROOT/etc/modprobe.d/$conf" ]; then
+    MISSING+=("$conf")
+  elif [ ! -s "$SYSROOT/etc/modprobe.d/$conf" ]; then
+    TURNED_OFF+=("$conf")
+    continue
+  fi
+  case "$conf" in
+  *algif*) MODULES="algif_aead" ;;
+  *) MODULES="esp4 esp6 rxrpc" ;;
+  esac
+  for module in $MODULES; do
+    grep -q "^$module " "$SYSROOT/proc/modules" 2>/dev/null && LOADED+=("$module")
+  done
 done
-for module in algif_aead esp4 esp6 rxrpc; do
-  grep -q "^$module " "$SYSROOT/proc/modules" 2>/dev/null && LOADED+=("$module")
-done
+[ ${#TURNED_OFF[@]} -eq 0 ] || skip "kernel module blocks" "turned off in /etc/modprobe.d/${TURNED_OFF[*]}"
 if [ ${#MISSING[@]} -gt 0 ]; then
   fail "vulnerable kernel modules blocked" "missing /etc/modprobe.d/${MISSING[*]} - run: ohmydebn-update"
 elif [ ${#LOADED[@]} -gt 0 ]; then
   fail "vulnerable kernel modules blocked" "still loaded: ${LOADED[*]} - reboot to unload"
-else
+elif [ ${#TURNED_OFF[@]} -lt 2 ]; then
   ok "vulnerable kernel modules blocked"
 fi
 # A clock that's off makes apt refuse the repositories ("Release file ... is

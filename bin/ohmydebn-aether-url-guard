@@ -106,9 +106,10 @@ def load_theme_colors():
 
 def payload_host(raw_value):
     try:
-        return urlsplit(raw_value).hostname or "(no host)"
+        host = urlsplit(raw_value).hostname or "(no host)"
     except ValueError:
         return "(unparsable)"
+    return host if host.isprintable() else "(unparsable)"
 
 
 def build_confirmation(raw_url):
@@ -151,6 +152,11 @@ def build_confirmation(raw_url):
 
     lines = []
     if theme_name := params.get("as_omarchy_theme"):
+        # The name is shown in the dialog, so one with line breaks (or
+        # characters that reorder text) could add a line naming the
+        # gallery's host above the real one, or push that out of sight.
+        if not theme_name.isprintable() or len(theme_name) > 100:
+            return ("refuse", "This Aether link's theme name isn't valid.")
         lines.append(f"Installs as theme: {theme_name}")
         lines.append("")
 

@@ -11,8 +11,9 @@
 #
 # It is read as a bash script by your own user, so keep the quoting exactly
 # as in the examples. Any other command in it runs too, at the next update:
-# only use a keybindings file you wrote yourself or have read through. Lines starting with # are comments; remove the # to
-# activate an example. Key names are Cinnamon's: <Super> <Ctrl> <Alt>
+# only use a keybindings file you wrote yourself or have read through.
+# Lines starting with # are comments; remove the # to activate an example.
+# Key names are Cinnamon's: <Super> <Ctrl> <Alt>
 # <Shift>, letters, digits, Return, space, F1..F12, Page_Up, KP_1, and so on.
 # Several keys for one keybinding: "['<Super>R', '<Super><Alt>space']".
 # Avoid <Ctrl><Alt> with F1..F12 (with or without other modifiers): the X

@@ -44,20 +44,29 @@ setup() {
     echo road >"$COPIES/1-winding-road.webp"
     echo quattro >"$COPIES/2-quattro.webp"
   fi
-  export URI
+  URI_LIST="$MOCK_DIR/picture-uri-list"
+  export URI URI_LIST
   # ohmydebn-theme-bg-set moves the link, then sets picture-uri (which
-  # fails without a session: MOCK_NO_SESSION).
+  # fails without a session: MOCK_NO_SESSION). On Cinnamon 6.8, where
+  # picture-uri-list exists, Cinnamon then moves it there and empties
+  # picture-uri, unless it isn't running to do so (MOCK_NOT_MOVED).
   mock_bin ohmydebn-theme-bg-set <<'EOF'
 #!/bin/bash
 mock_log "bg-set $*"
 ln -nsf "$1" "$HOME/.config/ohmydebn/current/background"
 [[ -n "${MOCK_NO_SESSION:-}" ]] && exit 1
 echo "'file://$1'" >"$URI"
+if [[ -f "$URI_LIST" && -z "${MOCK_NOT_MOVED:-}" ]]; then
+  echo "[{'picture-uri': <'file://$1'>, 'picture-options': <'zoom'>}]" >"$URI_LIST"
+  echo "''" >"$URI"
+fi
 EOF
   mock_bin gsettings <<'EOF'
 #!/bin/bash
 [[ -n "${MOCK_NO_SESSION:-}" ]] && exit 1
-[[ "$1 $2 $3" == "get org.cinnamon.desktop.background picture-uri" ]] && cat "$URI"
+[[ "$1 $2 $3" == "get org.cinnamon.desktop.background picture-uri" ]] && exec cat "$URI"
+[[ "$1 $2 $3" == "get org.cinnamon.desktop.background picture-uri-list" ]] && exec cat "$URI_LIST"
+exit 1
 EOF
   sed -e "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g" -e "s#/usr/share/ohmydebn-themes#$STOCK#g" "$STEP" >"$MOCK_DIR/step.sh"
 }
@@ -67,6 +76,13 @@ EOF
 use_background() {
   ln -nsf "$COPIES/$1" "$LINK"
   echo "'file://$COPIES/$1'" >"$URI"
+}
+
+# use_background_68 <file in the copies>: the same on Cinnamon 6.8.
+use_background_68() {
+  ln -nsf "$COPIES/$1" "$LINK"
+  echo "''" >"$URI"
+  echo "[{'picture-uri': <'file://$COPIES/$1'>, 'picture-options': <'zoom'>}]" >"$URI_LIST"
 }
 
 run_step() {
@@ -116,6 +132,42 @@ MOCK_NO_SESSION=1 run_step
 assert_eq "no session: exits 0" "0" "$STATUS"
 assert_eq "no session: the old copy is kept" "yes" "$([[ -f "$COPIES/0-black-moon.jpg" ]] && echo yes || echo no)"
 assert_eq "no session: the new copy is there too" "yes" "$([[ -f "$COPIES/1-black-moon.jpg" ]] && echo yes || echo no)"
+mock_cleanup
+
+# Cinnamon 6.8, which keeps the background in picture-uri-list and leaves
+# picture-uri empty.
+setup nord
+use_background_68 0-black-moon.jpg
+run_step
+assert_eq "Cinnamon 6.8: exits 0" "0" "$STATUS"
+assert_eq "Cinnamon 6.8: copies now have the package's names" \
+  "0-city-view.webp 1-black-moon.jpg 2-night-hawks.webp " "$(copies)"
+assert_contains "Cinnamon 6.8: Cinnamon shows the new copy" "$(cat "$URI_LIST")" "'file://$COPIES/1-black-moon.jpg'"
+mock_cleanup
+
+# Set, but Cinnamon isn't running to move it to the list, which still has
+# the old copy: that one stays until an update finds the list without it.
+setup nord
+use_background_68 0-black-moon.jpg
+MOCK_NOT_MOVED=1 run_step
+assert_eq "Cinnamon 6.8, list not updated yet: the old copy is kept" "yes" \
+  "$([[ -f "$COPIES/0-black-moon.jpg" ]] && echo yes || echo no)"
+echo "[{'picture-uri': <'file://$COPIES/1-black-moon.jpg'>}]" >"$URI_LIST"
+run_step
+assert_eq "Cinnamon 6.8, list updated since: the old copy goes" \
+  "0-city-view.webp 1-black-moon.jpg 2-night-hawks.webp " "$(copies)"
+mock_cleanup
+
+# A second monitor showing one of the renamed backgrounds, which isn't the
+# one the link points at.
+setup nord
+use_background_68 2-night-hawks.webp
+echo "[{'index': <0>, 'picture-uri': <'file://$COPIES/2-night-hawks.webp'>}, {'index': <1>, 'picture-uri': <'file://$COPIES/1-city-view.webp'>}]" >"$URI_LIST"
+run_step
+assert_eq "Cinnamon 6.8, another monitor's background: its copy is kept" "yes" \
+  "$([[ -f "$COPIES/1-city-view.webp" ]] && echo yes || echo no)"
+assert_eq "Cinnamon 6.8, another monitor's background: unused old copies go" "no" \
+  "$([[ -f "$COPIES/0-black-moon.jpg" ]] && echo yes || echo no)"
 mock_cleanup
 
 # Remembered backgrounds: paths to the copies, moved to the new name of a

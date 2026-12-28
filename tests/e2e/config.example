@@ -1,0 +1,28 @@
+# Site settings for the OhMyDebn end-to-end test harness.
+#
+# Copy this to ~/.config/ohmydebn-e2e/config on the controller VM and set
+# the values for your Proxmox host. It's sourced by bash, so keep it to
+# plain NAME=value lines. Everything specific to one site lives here (or in
+# the token and CA files next to it), never in the repository.
+
+# The Proxmox VE host's address and node name (the host's `hostname`).
+PVE_HOST=192.0.2.10
+PVE_NODE=pve
+
+# What tests/e2e/host-setup.sh created (its defaults shown).
+PVE_POOL=e2e
+PVE_VM_STORAGE=local-lvm
+PVE_ISO_STORAGE=local
+PVE_BRIDGE=vmbr0
+
+# Test VMs get IDs from here up, clear of the controller (800) and the
+# templates (900-999).
+E2E_VMID_MIN=1000
+
+# The API token, one line: e2e@pve!harness=<secret>. Mode 600.
+PVE_TOKEN_FILE="$HOME/.config/ohmydebn-e2e/token"
+
+# The host's CA certificate, copied from /etc/pve/pve-root-ca.pem on the
+# Proxmox host (it's public). The harness verifies the API's TLS
+# certificate against it.
+PVE_CA_FILE="$HOME/.config/ohmydebn-e2e/pve-root-ca.pem"

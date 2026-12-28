@@ -6,10 +6,19 @@
 # first install left an empty keyring that every rerun skipped (the check was
 # -f), and apt failed with NO_PUBKEY until the user deleted it by hand.
 #
+# The key also has to be in place before OhMyDebn's apt source is written.
+# The source used to come first, so a failed download left a source whose
+# key was missing; the rerun's first apt update (for curl and gpg) then
+# refused the unsigned repo, and every rerun stopped there until the user
+# deleted ohmydebn.sources by hand.
+#
 # SAFETY: as in test-install-assume-yes.sh, OHMYDEBN_TEST_SKIP_CONFIG=1 is
 # always set (install.sh would otherwise source the real ohmydebn.sh), sudo
-# is a pure logger, and OHMYDEBN_TEST_KEYRING points the keyring at a
-# scratch path. curl and gpg are mocked, so nothing touches the network.
+# is a pure logger, and OHMYDEBN_TEST_KEYRING, OHMYDEBN_TEST_OHMYDEBN_SOURCES
+# and OHMYDEBN_TEST_SYSTEM_STATE_DIR point the keyring, the apt source and
+# its marker at scratch paths (a machine running OhMyDebn has the real
+# source, which install.sh would see and keep). curl and gpg are mocked,
+# so nothing touches the network.
 
 set -uo pipefail
 
@@ -96,7 +105,9 @@ STUB
 
 run() {
   OUTPUT=$(HOME="$MOCK_DIR" OHMYDEBN_TEST_OS_RELEASE="$MOCK_DIR/os-release" \
-    OHMYDEBN_TEST_SKIP_CONFIG=1 OHMYDEBN_TEST_KEYRING="$KEYRING" PATH="$(mock_path)" \
+    OHMYDEBN_TEST_SKIP_CONFIG=1 OHMYDEBN_TEST_KEYRING="$KEYRING" \
+    OHMYDEBN_TEST_OHMYDEBN_SOURCES="$MOCK_DIR/ohmydebn.sources" \
+    OHMYDEBN_TEST_SYSTEM_STATE_DIR="$MOCK_DIR/state" PATH="$(mock_path)" \
     bash "$SCRIPT" --yes </dev/null 2>&1)
   EXIT_CODE=$?
 }
@@ -108,6 +119,7 @@ run
 assert_eq "download fails: install stops" "1" "$EXIT_CODE"
 assert_contains "download fails: says why" "$OUTPUT" "Couldn't download the OhMyDebn repository key"
 assert_not_contains "download fails: no keyring installed" "$(cat "$MOCK_CALLS")" "sudo install"
+assert_not_contains "download fails: no apt source written either" "$(cat "$MOCK_CALLS")" "ohmydebn.sources"
 mock_cleanup
 
 # Download works: the dearmored key is installed at the keyring path.
@@ -116,6 +128,10 @@ run
 assert_eq "download works: install continues" "0" "$EXIT_CODE"
 assert_contains "download works: keyring installed" "$(cat "$MOCK_CALLS")" "sudo install -m 644"
 assert_contains "download works: at the keyring path" "$(cat "$MOCK_CALLS")" "$KEYRING"
+KEY_AT=$(grep -n 'sudo install -m 644' "$MOCK_CALLS" | head -1 | cut -d: -f1)
+SOURCE_AT=$(grep -n 'ohmydebn.sources' "$MOCK_CALLS" | head -1 | cut -d: -f1)
+assert_eq "download works: the key is installed before the apt source is written" "yes" \
+  "$([ -n "$KEY_AT" ] && [ -n "$SOURCE_AT" ] && [ "$KEY_AT" -lt "$SOURCE_AT" ] && echo yes || echo no)"
 mock_cleanup
 
 # A key that isn't OhMyDebn's, or OhMyDebn's with another added: refused,

@@ -28,6 +28,9 @@ PACKAGES=(
   # sets up each user's Neovim from.
   ohmydebn-neovim
   ohmydebn-neovim-plugins
+  # fdfind, which Neovim's file explorer (Space e) needs to search and its
+  # project picker to list anything.
+  fd-find
 
   # Cinnamon desktop + theming
   cinnamon-desktop-environment

@@ -19,14 +19,6 @@ LCOS replaces Xorg with XLibre, and Debian's `xorgxrdp` needs Xorg's `xserver-xo
 - On XLibre, install `xrdp` alone with its Xvnc backend (`tigervnc-standalone-server`), which doesn't depend on the X server's ABI. That needs sesman configuration and a VM test.
 - Or ask LCOS whether they package an `xorgxrdp` built for XLibre.
 
-## Neovim: three `:checkhealth` findings (4.21.0)
-
-From `:checkhealth` on Neovim 0.12.7 in 4.20.0 testing. None is new in 4.20.0.
-
-- **fd isn't installed.** LazyVim lists `fd` as a requirement, and Snacks' explorer (`Space e`) needs it to search; its file picker falls back to `find`. OhMyDebn has never installed it. Debian's `fd-find` ships `/usr/bin/fdfind`, which LazyVim and Snacks accept. Add it to `install/packaging/dependencies.sh` after checking it exists on every supported distro (`tests/apt-checks.sh` and `tests/distro-checks.py` will tell).
-- **Neovim announces its own updates.** `:checkhealth` reports "Nvim 0.13.0 is available" from an upstream release check. Only there, not at startup, but per AGENTS.md (apt updates it) the notice should go if Neovim has a switch for it. Look for one in `vim.health`'s System Info check, and do this with the Neovim 0.13 update (see "Updating Neovim or its plugins" in AGENTS.md).
-- **A harmless luarocks error.** lazy's health check shows a red ERROR for hererocks' `luarocks`, though it also says no plugin needs luarocks. Setting `rocks = { enabled = false }` in `config/nvim/lua/config/lazy.lua` removes it. Check how `build-package-ohmydebn-neovim-plugins.sh` uses that file, and how existing users' copies get the change, before editing it.
-
 ## Proposed, not yet agreed: removed-but-not-purged apps
 
 `dpkg -s` returns 0 for a package that was removed but not purged (state `rc`), so an installer that checks it can think an app is still installed. A helper such as `ohmydebn-pkg-installed`, built on `dpkg-query -W -f '${db:Status-Status}'`, would let installers and launchers check for `installed` instead. The `-remove` scripts would keep `dpkg -s`.

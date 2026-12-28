@@ -781,7 +781,17 @@ check "omarchy CLI shim present (Aether >= 4.29.9)" test -x "$OHMYDEBN/bin/omarc
 # requires (it wouldn't start on Linux Mint), and podman only recommends
 # the rootless extras (seen missing on LCOS). The -installed helpers own
 # each list, as they do for the installers and launchers.
-if dpkg -s uxplay >/dev/null 2>&1 || dpkg -s podman >/dev/null 2>&1; then
+# VS Code: a No to its package's question about Microsoft's repository
+# (until 4.22.0 the installer let it ask) left apt with nowhere to update it
+# from. Any repository will do: Raspberry Pi OS has VS Code in its own. Only
+# a note, since the No may have been meant. Reinstalling is the way back:
+# the question isn't asked again, and an update has removed the pin.
+VSCODE_NO_REPO=false
+if [ "$(dpkg-query -W -f='${db:Status-Status}' code 2>/dev/null)" = installed ] &&
+  ! LC_ALL=C apt-cache policy code 2>/dev/null | grep -E '^ +-?[0-9]+ [a-z+]+:/' >/dev/null; then
+  VSCODE_NO_REPO=true
+fi
+if [ "$VSCODE_NO_REPO" = true ] || dpkg -s uxplay >/dev/null 2>&1 || dpkg -s podman >/dev/null 2>&1; then
   section "Optional apps"
   if dpkg -s uxplay >/dev/null 2>&1; then
     if APP_MISSING=$("$OHMYDEBN/bin/ohmydebn-uxplay-installed" --missing); then
@@ -802,6 +812,10 @@ if dpkg -s uxplay >/dev/null 2>&1 || dpkg -s podman >/dev/null 2>&1; then
       echo '  IPv6 is off in all your Podman containers (pasta_options = ["-4"] in ~/.config/containers/containers.conf,'
       echo "  added by SO-CRATES before OhMyDebn 4.9.0) - delete that line unless you set it yourself"
     fi
+  fi
+  if [ "$VSCODE_NO_REPO" = true ]; then
+    echo "  Visual Studio Code gets no updates: apt has no repository for it. To get them, reinstall it"
+    echo "  (your settings and extensions stay): ohmydebn-code-remove && ohmydebn-code-install"
   fi
 fi
 

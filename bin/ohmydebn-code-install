@@ -38,6 +38,16 @@ if ! dpkg -s "code" >/dev/null 2>&1; then
     echo "Couldn't find the current Visual Studio Code download. Check your Internet connection and try again." >&2
     exit 1
   fi
+
+  # In a terminal, VS Code's postinst asks whether to add Microsoft's
+  # repository. After a No, apt never updates VS Code, and it isn't asked
+  # again: dpkg-reconfigure keeps the No too. Continuing above already
+  # agreed to install it, and OhMyDebn's apps are updated by apt, so the
+  # answer is given in advance. If that fails, the question just comes up.
+  # (On Raspberry Pi OS the postinst adds no repository whatever the
+  # answer, since Raspberry Pi's own has VS Code.)
+  echo "code code/add-microsoft-repo boolean true" | sudo debconf-set-selections || true
+
   /usr/share/ohmydebn/bin/ohmydebn-apt-install-deb "Visual Studio Code" "$DEB_URL" "$DEB_SHA256"
 
   # VS Code's own postinst self-registers packages.microsoft.com/repos/code

@@ -229,9 +229,10 @@ EOF
 
   # Two commands, not `apt update && apt install`: under set -e a failure
   # on the left of && doesn't stop the script, which then failed later at
-  # curl with a less useful message.
+  # curl with a less useful message. NEEDRESTART_SUSPEND: see
+  # bin/ohmydebn-update-system-pkgs.
   sudo /usr/bin/apt update
-  sudo /usr/bin/apt install -y curl gpg
+  sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt install -y curl gpg
 
 fi
 
@@ -310,7 +311,7 @@ fi
 
 if ! dpkg -s "ohmydebn" >/dev/null 2>&1; then
   sudo /usr/bin/apt update
-  sudo /usr/bin/apt install -y ohmydebn
+  sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt install -y ohmydebn
 fi
 
 # Exported so install/packaging/power-user.sh (sourced later, from

@@ -1482,6 +1482,26 @@ else
   FAIL=$((FAIL + 1))
 fi
 
+echo "-- an update's apt runs suspend needrestart --"
+# needrestart (from Debian's docker.io) stopped updates at a question no one
+# could see in the update window: see bin/ohmydebn-update-system-pkgs. Apt
+# commands that unpack nothing (update, remove, apt-mark) don't trigger it.
+CHECKED=0
+while IFS= read -r HIT; do
+  CHECKED=$((CHECKED + 1))
+  if [[ "$HIT" != *"sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt "* ]]; then
+    echo "  FAIL - apt run in an update without NEEDRESTART_SUSPEND=1: $HIT"
+    FAIL=$((FAIL + 1))
+  fi
+done < <(cd "$REPO_ROOT" && grep -rnE 'sudo.*/usr/bin/apt(-get)? .*(install|upgrade)\b' install.sh ohmydebn.sh install \
+  bin/ohmydebn-update bin/ohmydebn-update-system-pkgs bin/ohmydebn-pkg-install-optional |
+  grep -vE ':[0-9]+:[[:space:]]*#')
+echo "  checked $CHECKED apt runs"
+if [[ $CHECKED -eq 0 ]]; then
+  echo "  FAIL - found none, so this check no longer reads them"
+  FAIL=$((FAIL + 1))
+fi
+
 echo
 echo "$FAIL failure(s)"
 [[ $FAIL -eq 0 ]]

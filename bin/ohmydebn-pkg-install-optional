@@ -22,6 +22,9 @@
 # cinnamon-desktop-environment alone recommends ~60 packages including all
 # of LibreOffice, Pidgin, Rhythmbox, and other apps ohmydebn deliberately
 # treats as optional.
+#
+# NEEDRESTART_SUSPEND: updates run this, and needrestart would stop them at a
+# question (see ohmydebn-update-system-pkgs).
 # Usage: ohmydebn-pkg-install-optional <package> [package...]
 #
 
@@ -66,7 +69,7 @@ install_one() {
   local -a extra=()
   log=$(mktemp)
   for _ in 1 2 3 4 5; do
-    sudo /usr/bin/apt -y --no-install-recommends install "$1" "${extra[@]}" 2>&1 | tee "$log"
+    sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt -y --no-install-recommends install "$1" "${extra[@]}" 2>&1 | tee "$log"
     if [[ ${PIPESTATUS[0]} -eq 0 ]]; then
       rm -f "$log"
       [[ ${#extra[@]} -gt 0 ]] && sudo /usr/bin/apt-mark auto "${extra[@]%%=*}" >/dev/null
@@ -98,7 +101,7 @@ if [[ ${#TO_INSTALL[@]} -gt 0 ]]; then
     fi
   done
 
-  if [[ ${#AVAILABLE[@]} -gt 0 ]] && ! sudo /usr/bin/apt -y --no-install-recommends install "${AVAILABLE[@]}"; then
+  if [[ ${#AVAILABLE[@]} -gt 0 ]] && ! sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt -y --no-install-recommends install "${AVAILABLE[@]}"; then
     # Something in the batch failed (e.g. a conflict between two packages);
     # fall back to installing one at a time so a single bad interaction
     # doesn't block the rest of the batch.

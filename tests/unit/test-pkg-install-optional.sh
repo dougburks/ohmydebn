@@ -50,6 +50,7 @@ EOF
   mock_bin sudo <<'EOF'
 #!/bin/bash
 mock_log "sudo $*"
+[[ "$1" == "/usr/bin/env" ]] && shift 2 # env NEEDRESTART_SUSPEND=1
 if [[ "$1" == "/usr/bin/apt" ]]; then
   # Find "install" among the args (position varies with --no-install-recommends)
   args=("$@")
@@ -138,6 +139,7 @@ setup_conflict_mocks() {
   mock_bin sudo <<'EOF'
 #!/bin/bash
 mock_log "sudo $*"
+[[ "$1" == "/usr/bin/env" ]] && shift 2 # env NEEDRESTART_SUSPEND=1
 if [[ "$1" == "/usr/bin/apt" ]]; then
   [[ " $* " == *" libgtk-4-dev "* && " $* " != *" libxkbcommon-dev=1.13.1-1~bpo13+1 "* ]] && {
     echo "Unsatisfied dependencies:"
@@ -176,7 +178,7 @@ setup_conflict_mocks
 OUTPUT=$(MOCK_MADISON="1.7.0-2" PATH="$(mock_path)" bash "$SCRIPT" libgtk-4-dev htop 2>&1)
 CALLS=$(cat "$MOCK_CALLS")
 assert_not_contains "no matching version: nothing pinned" "$CALLS" "libxkbcommon-dev="
-assert_eq "no matching version: tried once on its own" "1" "$(grep -cx "sudo /usr/bin/apt -y --no-install-recommends install libgtk-4-dev" "$MOCK_CALLS")"
+assert_eq "no matching version: tried once on its own" "1" "$(grep -cx "sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt -y --no-install-recommends install libgtk-4-dev" "$MOCK_CALLS")"
 assert_contains "no matching version: reported as failed" "$OUTPUT" "failed to install 'libgtk-4-dev'"
 assert_contains "no matching version: the rest still installs" "$CALLS" "apt-mark manual htop"
 mock_cleanup

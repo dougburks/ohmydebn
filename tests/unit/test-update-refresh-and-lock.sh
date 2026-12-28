@@ -81,7 +81,7 @@ run_update
 assert_eq "happy path: exits 0" "0" "$STATUS"
 assert_contains "happy path: refresh runs apt update in the C locale (parseable output)" "$(cat "$MOCK_CALLS")" "sudo /usr/bin/env LC_ALL=C /usr/bin/apt update"
 assert_not_contains "happy path: no warning when every source refreshed" "$OUTPUT" "could not be refreshed"
-assert_contains "happy path: self-update installs ohmydebn" "$(cat "$MOCK_CALLS")" "sudo /usr/bin/apt -y install ohmydebn"
+assert_contains "happy path: self-update installs ohmydebn" "$(cat "$MOCK_CALLS")" "sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt -y install ohmydebn"
 assert_contains "happy path: install.sh runs" "$(cat "$MOCK_CALLS")" "install.sh"
 assert_eq "happy path: lock file records this run's pid and is left in place" "yes" "$([ -s "$RUNTIME/ohmydebn-update-$(id -u).lock" ] && echo yes || echo no)"
 mock_cleanup

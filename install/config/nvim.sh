@@ -121,6 +121,17 @@ if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-neovim-plugins"; the
     touch $HOTRELOAD_STATE
   fi
 
+  # The default theme's colorscheme left selections black on dark gray.
+  PIXEL_SELECTION=$NVIM_PLUGINS/pixel-selection.lua
+  PIXEL_SELECTION_STATE=$NVIM_STATE_DIR/nvim-pixel-selection-20261229
+  if [ ! -f $PIXEL_SELECTION_STATE ]; then
+    if [ ! -f $PIXEL_SELECTION ]; then
+      /usr/share/ohmydebn/bin/ohmydebn-headline "Creating $PIXEL_SELECTION"
+      cp -av /usr/share/ohmydebn/config/nvim/lua/plugins/pixel-selection.lua $PIXEL_SELECTION
+    fi
+    touch $PIXEL_SELECTION_STATE
+  fi
+
   # 20260926 Neovim now comes from ohmydebn-neovim (current upstream) instead
   # of the distro's, and plugins from ohmydebn-neovim-plugins. Earlier releases
   # pinned LazyVim to v14 and nvim-treesitter/gitsigns.nvim to old commits for

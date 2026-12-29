@@ -32,7 +32,7 @@ CONFIG_MARKERS=(bat-20251110 btop-config-20250916 starship-20251109 starship-log
   zshrc-20260116 grc color-man pi-alias codex-alias grok-alias crush-alias omp-alias opencode-cli-alias claude-alias herdr-alias ai-cli-alias prompt-speed-20261018
   nvim-transparency-20260308 nvim-relativenumber-20260929 nvim-plugins-20260926
   nvim-lazyvim-json-20261027 nvim-scrolling-off-20261027 nvim-dashboard-statusline-20261027
-  nvim-all-themes-20261027 nvim-theme-hotreload-20261027)
+  nvim-all-themes-20261027 nvim-theme-hotreload-20261027 nvim-pixel-selection-20261229)
 
 echo "WARNING!"
 echo "Continuing will reset these config files to OhMyDebn defaults:"

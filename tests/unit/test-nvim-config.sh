@@ -287,11 +287,11 @@ teardown
 
 # --- a theme.lua of the user's own stays, and a deleted setting stays deleted ---
 # The theme link used to replace a regular theme.lua on every run, and the
-# five settings files below were copied back whenever they were missing.
+# settings files below were copied back whenever they were missing.
 SETTINGS=(lazyvim.json lua/plugins/snacks-animated-scrolling-off.lua lua/plugins/snacks-dashboard-statusline.lua
-  lua/plugins/all-themes.lua lua/plugins/omarchy-theme-hotreload.lua)
+  lua/plugins/all-themes.lua lua/plugins/omarchy-theme-hotreload.lua lua/plugins/pixel-selection.lua)
 SETTINGS_MARKERS=(nvim-lazyvim-json-20261027 nvim-scrolling-off-20261027 nvim-dashboard-statusline-20261027
-  nvim-all-themes-20261027 nvim-theme-hotreload-20261027)
+  nvim-all-themes-20261027 nvim-theme-hotreload-20261027 nvim-pixel-selection-20261229)
 setup yes
 run
 for f in "${SETTINGS[@]}"; do
@@ -336,5 +336,33 @@ run
 assert_contains "core.lua made since: kept" "$(cat "$CFG/lua/plugins/core.lua" 2>/dev/null)" "-- mine"
 assert_contains "core.lua made since: the old copy isn't replaced" "$(cat "$CFG/lua/plugins/core.lua.disabled")" "-- old"
 teardown
+
+# --- pixel-selection.lua: text selected in the default theme can be read ---
+# With a stand-in for the pixel colorscheme that does what it does (a gray
+# background on Visual, no text color). Only where there's a Neovim to run it.
+if command -v nvim >/dev/null 2>&1; then
+  SCRATCH=$(mktemp -d)
+  mkdir -p "$SCRATCH/colors"
+  for c in pixel other; do
+    printf 'highlight clear\nlet g:colors_name = "%s"\nhighlight Visual ctermbg=8\n' "$c" >"$SCRATCH/colors/$c.vim"
+  done
+  # selection <file to load first, or none> <colorschemes to apply...>:
+  # Visual's text color at the end.
+  selection() {
+    local load=() c
+    [[ "$1" != none ]] && load=(-c "luafile $1")
+    shift
+    for c in "$@"; do load+=(-c "colorscheme $c"); done
+    HOME="$SCRATCH" XDG_CONFIG_HOME="$SCRATCH" XDG_DATA_HOME="$SCRATCH" XDG_STATE_HOME="$SCRATCH" \
+      timeout 20 nvim --clean --headless -i NONE --cmd "set rtp+=$SCRATCH" "${load[@]}" \
+      -c 'lua io.write(tostring(vim.api.nvim_get_hl(0, { name = "Visual" }).ctermfg))' -c 'qa!' </dev/null 2>/dev/null
+  }
+  FIX="$REPO_ROOT/config/nvim/lua/plugins/pixel-selection.lua"
+  assert_eq "pixel alone: selected text is black (what the fix is for)" "0" "$(selection none pixel)"
+  assert_eq "pixel: selected text is white" "7" "$(selection "$FIX" pixel)"
+  assert_eq "pixel applied again after another theme: still white" "7" "$(selection "$FIX" pixel other pixel)"
+  assert_eq "another colorscheme: left as it is" "0" "$(selection "$FIX" pixel other)"
+  rm -rf "$SCRATCH"
+fi
 
 test_summary

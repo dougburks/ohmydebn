@@ -258,6 +258,15 @@ try:
         entry[1], ["x-terminal-emulator", "-e", "vim"],
     )
 
+    # A key that's neither true nor false: getboolean() raised on it, and one
+    # such file left the launcher with no apps at all.
+    for key in ("Terminal=", "NoDisplay=", "Hidden=maybe", "Terminal=true;"):
+        odd = write_desktop(
+            "odd.desktop",
+            f"[Desktop Entry]\nType=Application\nName=Odd App\nExec=oddapp\n{key}\n",
+        )
+        check_eq(f"_parse_desktop_file: `{key}` counts as false", mp._parse_desktop_file(odd, set()), ("Odd App", ["oddapp"], ""))
+
     only_show = write_desktop(
         "onlyshow.desktop",
         "[Desktop Entry]\nType=Application\nName=Cinnamon Only\nExec=cinnamonapp\nOnlyShowIn=GNOME;\n",

@@ -208,6 +208,36 @@ assert_eq "new set: the user's own plugin still untouched" "$MINE" "$(head_of "$
 assert_eq "new set: the migration isn't repeated" "1" "$(compgen -G "$CFG/lua/plugins/core.lua.disabled-*" | wc -l)"
 teardown
 
+# --- a copy that stops halfway (a full disk) is never taken for done ---
+# cp copies git's records and stops before the plugin's files, or a tool's
+# receipt before the tool. The old copy has to stay in use, and the next
+# update has to finish the job.
+setup yes
+run
+make_seed "$SEED" 2
+sleep 1
+mock_bin cp <<'EOF2'
+#!/bin/bash
+src="${@: -2:1}" dest="${@: -1}"
+case "$src" in
+*/data/lazy/alpha) /bin/mkdir -p "$dest"; /bin/cp -a "$src/.git" "$dest/"; exit 1 ;;
+*/data/mason/packages/stylua) /bin/mkdir -p "$dest"; /bin/cp -a "$src/mason-receipt.json" "$dest/"; exit 1 ;;
+esac
+exec /bin/cp "$@"
+EOF2
+echo '{"name": "stylua", "version": "0"}' >"$DATA/mason/packages/stylua/mason-receipt.json"
+run
+assert_contains "copy stopped halfway: said so" "$(cat "$MOCK_DIR/out")" "will try again"
+assert_contains "copy stopped halfway: the old plugin is still there, whole" "$(cat "$DATA/lazy/alpha/plugin.lua" 2>&1)" "alpha 1"
+assert_eq "copy stopped halfway: the old tool is still there" "0" "$(jq -r .version "$DATA/mason/packages/stylua/mason-receipt.json" 2>&1)"
+assert_eq "copy stopped halfway: nothing half-copied left behind" "no" "$(exists "$DATA/ohmydebn-new")"
+rm "$MOCK_BIN/cp"
+sleep 1
+run
+assert_contains "next update: the new plugin is there, whole" "$(cat "$DATA/lazy/alpha/plugin.lua" 2>&1)" "alpha 2"
+assert_eq "next update: the new tool is there" "$(jq -r .version "$SEED/data/mason/packages/stylua/mason-receipt.json")" "$(jq -r .version "$DATA/mason/packages/stylua/mason-receipt.json")"
+teardown
+
 # --- an update that brings the new set: refreshed in that same update ---
 # The real step lists, in their real order, with every other step a stand-in
 # and the package upgraded where an update upgrades it, in updates.sh. The

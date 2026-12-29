@@ -36,6 +36,13 @@ if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-neovim-plugins"; the
       rm -rf $NVIM_DATA_DIR/ohmydebn-backup-*
       NVIM_BACKUP=$NVIM_DATA_DIR/ohmydebn-backup-$(date +%Y%m%d-%H%M%S)
       mkdir -p $NVIM_DATA_DIR/lazy
+      # Plugins and tools are copied here first and then moved into place. A
+      # copy that stopped halfway (a full disk, an update that was killed)
+      # could otherwise have the tested commit but not all its files, and
+      # the next update would take it for done.
+      NVIM_NEW=$NVIM_DATA_DIR/ohmydebn-new
+      rm -rf $NVIM_NEW
+      mkdir -p $NVIM_NEW
 
       # Plugins: each one the package ships, unless the user's copy is
       # already at the tested commit.
@@ -44,13 +51,19 @@ if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-neovim-plugins"; the
           if [ "$(git -C $NVIM_DATA_DIR/lazy/$NVIM_NAME rev-parse HEAD 2>/dev/null)" = "$NVIM_COMMIT" ]; then
             continue
           fi
+        fi
+        cp -a $NVIM_SEED/data/lazy/$NVIM_NAME $NVIM_NEW/$NVIM_NAME || {
+          NVIM_SEED_OK=false
+          continue
+        }
+        if [ -d $NVIM_DATA_DIR/lazy/$NVIM_NAME ]; then
           mkdir -p $NVIM_BACKUP/lazy
           mv $NVIM_DATA_DIR/lazy/$NVIM_NAME $NVIM_BACKUP/lazy/ || {
             NVIM_SEED_OK=false
             continue
           }
         fi
-        cp -a $NVIM_SEED/data/lazy/$NVIM_NAME $NVIM_DATA_DIR/lazy/$NVIM_NAME || NVIM_SEED_OK=false
+        mv $NVIM_NEW/$NVIM_NAME $NVIM_DATA_DIR/lazy/$NVIM_NAME || NVIM_SEED_OK=false
       done <<<"$NVIM_SEED_PLUGINS"
 
       # Lockfile: the package's entries win; the user's own plugins keep
@@ -77,13 +90,19 @@ if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-neovim-plugins"; the
           if cmp -s $NVIM_SEED/data/mason/packages/$NVIM_PKG/mason-receipt.json $NVIM_DATA_DIR/mason/packages/$NVIM_PKG/mason-receipt.json; then
             continue
           fi
+        fi
+        cp -a $NVIM_SEED/data/mason/packages/$NVIM_PKG $NVIM_NEW/$NVIM_PKG || {
+          NVIM_SEED_OK=false
+          continue
+        }
+        if [ -d $NVIM_DATA_DIR/mason/packages/$NVIM_PKG ]; then
           mkdir -p $NVIM_BACKUP/mason
           mv $NVIM_DATA_DIR/mason/packages/$NVIM_PKG $NVIM_BACKUP/mason/ || {
             NVIM_SEED_OK=false
             continue
           }
         fi
-        cp -a $NVIM_SEED/data/mason/packages/$NVIM_PKG $NVIM_DATA_DIR/mason/packages/$NVIM_PKG || NVIM_SEED_OK=false
+        mv $NVIM_NEW/$NVIM_PKG $NVIM_DATA_DIR/mason/packages/$NVIM_PKG || NVIM_SEED_OK=false
       done
       for NVIM_DIR in bin share; do
         mkdir -p $NVIM_DATA_DIR/mason/$NVIM_DIR
@@ -92,6 +111,7 @@ if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-neovim-plugins"; the
       rm -rf $NVIM_DATA_DIR/mason/registries
       cp -a $NVIM_SEED/data/mason/registries $NVIM_DATA_DIR/mason/registries || NVIM_SEED_OK=false
 
+      rm -rf $NVIM_NEW
       if [ -d $NVIM_BACKUP ]; then
         echo "Replaced neovim plugins and tools were moved to $NVIM_BACKUP"
       fi

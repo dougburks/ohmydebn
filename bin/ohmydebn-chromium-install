@@ -25,7 +25,16 @@ if ! grep -qE '^[[:space:]]*Candidate: [^(]' <<<"$(LC_ALL=C apt-cache policy chr
   CHROMIUM_PACKAGE=chromium-browser
 fi
 
-if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$CHROMIUM_PACKAGE"; then
+# The stub stays installed when the snap itself is removed (`snap remove
+# chromium`, Ubuntu's App Center), and installing it again does nothing.
+SNAP_MISSING=false
+if [ "$CHROMIUM_PACKAGE" = chromium-browser ] &&
+  /usr/share/ohmydebn/bin/ohmydebn-pkg-installed chromium-browser &&
+  ! snap list chromium >/dev/null 2>&1; then
+  SNAP_MISSING=true
+fi
+
+if [ "$SNAP_MISSING" = true ] || ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$CHROMIUM_PACKAGE"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Chromium is not currently installed."
@@ -35,11 +44,15 @@ if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$CHROMIUM_PACKAGE"; then
     echo "Press Enter to continue or Ctrl-C to cancel."
     read -r
   fi
-  # --no-install-recommends, as when Chromium was part of the default
-  # install (via ohmydebn-pkg-install-optional): its one Recommends,
-  # chromium-sandbox, isn't needed on a kernel with user namespaces.
-  sudo /usr/bin/apt update
-  sudo /usr/bin/apt -y --no-install-recommends install "$CHROMIUM_PACKAGE"
+  if [ "$SNAP_MISSING" = true ]; then
+    sudo snap install chromium
+  else
+    # --no-install-recommends, as when Chromium was part of the default
+    # install (via ohmydebn-pkg-install-optional): its one Recommends,
+    # chromium-sandbox, isn't needed on a kernel with user namespaces.
+    sudo /usr/bin/apt update
+    sudo /usr/bin/apt -y --no-install-recommends install "$CHROMIUM_PACKAGE"
+  fi
 
   # Installed by hand, from the menu, onto a system that already has a
   # default browser: ask before taking it over (defaults to no - see

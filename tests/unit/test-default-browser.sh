@@ -695,4 +695,36 @@ MOCK_INSTALLED="firefox" MOCK_SNAPS="firefox" run "$SET_DEFAULT" --list-installe
 assert_not_contains "firefox, Ubuntu's snap stub: not listed" "$(cat "$MOCK_CALLS")$(MOCK_INSTALLED="firefox" MOCK_SNAPS="firefox" PATH="$(mock_path)" bash "$SET_DEFAULT" --list-installed 2>&1)" "firefox	Firefox"
 mock_cleanup
 
+# --- ohmydebn-chromium-install on Ubuntu, whose package is a stub for the snap ---
+setup_chromium_stub() {
+  setup
+  mock_bin apt-cache <<'EOF2'
+#!/bin/bash
+echo "  Candidate: (none)"
+EOF2
+  mkdir -p "$MOCK_DIR/config"
+  : >"$MOCK_DIR/config/chromium.sh"
+  sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g; s#/usr/share/ohmydebn/install/config#$MOCK_DIR/config#g" \
+    "$REPO_ROOT/bin/ohmydebn-chromium-install" >"$MOCK_DIR/chromium-install.sh"
+  mock_bin sudo <<'EOF2'
+#!/bin/bash
+echo "sudo $*" >>"$MOCK_CALLS"
+EOF2
+}
+setup_chromium_stub
+MOCK_INSTALLED="chromium-browser" run "$MOCK_DIR/chromium-install.sh" --skip-prompt
+assert_contains "chromium, stub left after its snap was removed: the snap comes back" "$(cat "$MOCK_CALLS")" "sudo snap install chromium"
+mock_cleanup
+
+setup_chromium_stub
+MOCK_INSTALLED="chromium-browser" MOCK_SNAPS="chromium" run "$MOCK_DIR/chromium-install.sh" --skip-prompt
+assert_not_contains "chromium, stub and snap there: nothing installed" "$(cat "$MOCK_CALLS")" "sudo"
+mock_cleanup
+
+setup_chromium_stub
+run "$MOCK_DIR/chromium-install.sh" --skip-prompt
+assert_contains "chromium, neither there: the stub, which brings the snap" "$(cat "$MOCK_CALLS")" "install chromium-browser"
+assert_not_contains "chromium, neither there: no snap command" "$(cat "$MOCK_CALLS")" "sudo snap"
+mock_cleanup
+
 test_summary

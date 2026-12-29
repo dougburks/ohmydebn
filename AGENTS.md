@@ -59,7 +59,7 @@ Usage data starts off. An app that sends its maker analytics, usage metrics or c
 - Section headings in terminal output come from `ohmydebn-headline`.
 - Naming, for an app `<app>`: `ohmydebn-<app>` (opens it, installing first if needed), `-install`, `-remove`, `-run` (the payload inside a terminal window), `-cli` (runs in the current terminal), `-gui`, `-tiled`.
 - Installers:
-  - check `ohmydebn-pkg-installed` first, and do nothing if the package is already installed (never `dpkg -s`, which also says yes to a package that was removed but not purged; only the `-remove` scripts use it, to purge what's left)
+  - check `ohmydebn-pkg-installed` first, and do nothing if the package is already installed (never `dpkg -s`, which also says yes to a package that was removed but not purged; the `-remove` scripts do use it, to purge what's left)
   - ask "Press Enter to continue or Ctrl-C to cancel." before changing anything, unless called with `--skip-prompt`, which means "part of an install or automation: ask nothing"
   - run `sudo /usr/bin/apt update` before `apt install`
   - pin any third-party apt repo to its own packages in `/etc/apt/preferences.d/`, and have the `-remove` script delete the same pin file

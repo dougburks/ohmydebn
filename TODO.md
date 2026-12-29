@@ -12,7 +12,3 @@ LCOS replaces Xorg with XLibre, and Debian's `xorgxrdp` needs Xorg's `xserver-xo
 
 - On XLibre, install `xrdp` alone with its Xvnc backend (`tigervnc-standalone-server`), which doesn't depend on the X server's ABI. That needs sesman configuration and a VM test.
 - Or ask LCOS whether they package an `xorgxrdp` built for XLibre.
-
-## Proposed, not yet agreed: removed-but-not-purged apps
-
-`dpkg -s` returns 0 for a package that was removed but not purged (state `rc`), so an installer that checks it can think an app is still installed. A helper such as `ohmydebn-pkg-installed`, built on `dpkg-query -W -f '${db:Status-Status}'`, would let installers and launchers check for `installed` instead. The `-remove` scripts would keep `dpkg -s`.

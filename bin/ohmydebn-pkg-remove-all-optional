@@ -9,8 +9,8 @@ set -euo pipefail
 #                       installed apps by name, and what apt takes with them.
 #                       Prints nothing when none is installed.
 #
-# The power-user profile (install/packaging/power-user.sh) is the only
-# caller. On a fresh `install.sh --power-user` nothing has been installed
+# Only the power-user profile runs this (install/packaging/power-user.sh, and
+# ohmydebn-power-user-install for its --list). On a fresh `install.sh --power-user` nothing has been installed
 # from the OhMyDebn menu yet, so the full removal only meets what the
 # distro shipped. Run later (ohmydebn-power-user-install, on an existing
 # install) the full removal also purged every AI tool, VPN, browser and

@@ -43,7 +43,7 @@ mock_cleanup
 setup 1
 run
 assert_contains "not installed: apt update first" "$(head -1 "$MOCK_CALLS")" "sudo /usr/bin/apt update"
-assert_contains "not installed: then installs it" "$(cat "$MOCK_CALLS")" "sudo /usr/bin/apt -y install ohmydebn-opencode-cli"
+assert_contains "not installed: then installs it" "$(cat "$MOCK_CALLS")" "sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt -y install ohmydebn-opencode-cli"
 mock_cleanup
 
 # --- autoupdate off in opencode.json; the backup marks it done ---

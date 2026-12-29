@@ -48,7 +48,9 @@ fi
 # installer: this used to update and reinstall on every run.
 if [ "$NEWLY_INSTALLED" = true ]; then
   sudo /usr/bin/apt update
-  sudo /usr/bin/apt -y install ohmydebn-opencode-cli
+  # NEEDRESTART_SUSPEND: an update runs this too (ohmydebn-opencode-migrate);
+  # see ohmydebn-update-system-pkgs.
+  sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt -y install ohmydebn-opencode-cli
 fi
 
 # Freshly installed onto a system that may already have a default AI

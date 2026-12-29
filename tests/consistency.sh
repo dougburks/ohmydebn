@@ -1514,7 +1514,8 @@ while IFS= read -r HIT; do
     FAIL=$((FAIL + 1))
   fi
 done < <(cd "$REPO_ROOT" && grep -rnE 'sudo.*/usr/bin/apt(-get)? .*(install|upgrade)\b' install.sh ohmydebn.sh install \
-  bin/ohmydebn-update bin/ohmydebn-update-system-pkgs bin/ohmydebn-pkg-install-optional |
+  bin/ohmydebn-update bin/ohmydebn-update-system-pkgs bin/ohmydebn-pkg-install-optional \
+  bin/ohmydebn-opencode-migrate bin/ohmydebn-opencode-install |
   grep -vE ':[0-9]+:[[:space:]]*#')
 echo "  checked $CHECKED apt runs"
 if [[ $CHECKED -eq 0 ]]; then

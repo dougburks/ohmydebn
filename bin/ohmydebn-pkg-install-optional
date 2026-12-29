@@ -35,16 +35,18 @@ fi
 
 # Query every requested package's install status in one dpkg-query call
 # instead of one ohmydebn-pkg-installed per package - each such call costs
-# ~20ms of
-# pure process-spawn overhead, so checking ~60 packages (which this script
-# does twice, once up front and once after installing) was costing multiple
-# seconds on every single ohmydebn-update run even when nothing had changed.
+# ~20ms of pure process-spawn overhead, so checking ~60 packages (which this
+# script does twice, once up front and once after installing) was costing
+# multiple seconds on every single ohmydebn-update run even when nothing had
+# changed.
 declare -A INSTALLED_MAP
 query_installed() {
-  local pkg want flag status
+  local pkg _ flag status
   INSTALLED_MAP=()
-  while read -r pkg want flag status; do
-    [[ "$want $flag $status" == "install ok installed" ]] && INSTALLED_MAP["$pkg"]=1
+  # The second word is what the user asked of dpkg ("install", or "hold"
+  # after apt-mark hold), not whether the package is there.
+  while read -r pkg _ flag status; do
+    [[ "$flag $status" == "ok installed" ]] && INSTALLED_MAP["$pkg"]=1
   done < <(dpkg-query -W -f='${Package} ${Status}\n' "$@" 2>/dev/null)
 }
 

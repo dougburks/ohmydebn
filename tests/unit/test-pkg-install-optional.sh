@@ -84,6 +84,18 @@ assert_not_contains "already-installed: no apt install call" "$CALLS" "install b
 assert_contains "already-installed: still apt-mark manual" "$CALLS" "apt-mark manual bash"
 mock_cleanup
 
+# Scenario 1b: installed and held (apt-mark hold) -> there's nothing to do;
+# asking apt to install it again fails when a newer version is out
+mock_init
+setup_common_mocks
+mock_bin dpkg-query <<'EOF'
+#!/bin/bash
+echo "bash hold ok installed"
+EOF
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" bash >/dev/null 2>&1
+assert_not_contains "held: no apt install call" "$(cat "$MOCK_CALLS")" "install bash"
+mock_cleanup
+
 # Scenario 2: not-installed + available -> batched install + apt-mark manual
 mock_init
 setup_common_mocks

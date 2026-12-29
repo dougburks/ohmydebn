@@ -76,7 +76,7 @@ check "a nested update isn't lazygit's setting" $'keybinding:\n  update: u\n' $'
 
 for own in $'update:\n  days: 7' $'update:\n  method: prompt' $'update:\n  method: background' \
   $'update:\n  method: never\n  days: 3' $'update: {days: 7}' $'"update":\n  days: 7' \
-  '{"gui": {"border": "single"}}' $'---\ngui:\n  border: single'; do
+  $'  gui:\n    border: single' '{"gui": {"border": "single"}}' $'---\ngui:\n  border: single'; do
   check "left alone: ${own//$'\n'/ }" "$own"$'\n' "$own"
 done
 
@@ -96,6 +96,13 @@ mock_cleanup
 
 # --- a config that can't be written: left alone, and the update goes on ---
 if [ "$(id -u)" -ne 0 ]; then
+  setup
+  chmod a-w "$(dirname "$CONFIG")"
+  run
+  assert_eq "read-only folder: the update goes on" "reached-the-end" "$OUTPUT"
+  assert_eq "read-only folder: nothing written" "no" "$(exists "$CONFIG")"
+  chmod u+w "$(dirname "$CONFIG")"
+  mock_cleanup
   for own in $'gui:\n  border: single' $'update:\n  method: never'; do
     setup "$own"
     chmod a-w "$CONFIG"

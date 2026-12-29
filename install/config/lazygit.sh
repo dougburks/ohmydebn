@@ -20,10 +20,16 @@ if [ ! -f $LAZYGIT_STATE ] && /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "la
     # A config that can't be written (managed elsewhere, or a broken link)
     # is the user's to change; a failed write here would end the update.
     :
-  elif ! grep -qE '^[^#[:space:]]' "$LAZYGIT_CONFIG" 2>/dev/null; then
+  elif ! grep -qE '^[[:space:]]*[^#[:space:]]' "$LAZYGIT_CONFIG" 2>/dev/null; then
     # No config, or nothing in it but comments (lazygit creates it empty).
-    mkdir -p "$(dirname "$LAZYGIT_CONFIG")"
-    printf '%s\nupdate:\n  days: 0\n' "$LAZYGIT_COMMENT" >>"$LAZYGIT_CONFIG"
+    # A folder that can't be written is the user's to change, as above.
+    if mkdir -p "$(dirname "$LAZYGIT_CONFIG")" 2>/dev/null && [ -w "$(dirname "$LAZYGIT_CONFIG")" ]; then
+      printf '%s\nupdate:\n  days: 0\n' "$LAZYGIT_COMMENT" >>"$LAZYGIT_CONFIG"
+    fi
+  elif ! grep -qE '^[^#[:space:]]' "$LAZYGIT_CONFIG"; then
+    # Every key is indented, which is valid, but a block of ours at the
+    # start of the line would make the file unreadable.
+    :
   elif ! grep -qE "^[\"']?update[\"']?[[:space:]]*:" "$LAZYGIT_CONFIG"; then
     # A block of its own at the end, unless the file isn't plain top-level
     # `key: value` blocks (JSON-style braces, or a document marker), where

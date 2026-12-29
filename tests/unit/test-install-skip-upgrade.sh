@@ -63,6 +63,22 @@ assert_not_contains "no flag: OHMYDEBN_SKIP_UPGRADE is not set (the upgrade stay
 assert_contains "no flag: run start still recorded" "$ENV_SEEN" "OHMYDEBN_RUN_START="
 rm -rf "$SCRATCH_HOME"; mock_cleanup
 
+# --- install.sh after `apt remove ohmydebn`: dpkg -s still knows the package
+# (its autostart file in /etc stays), but it has to be installed again ---
+for state in installed config-files; do
+  setup_install
+  mock_bin sudo <<'EOF2'
+#!/bin/bash
+mock_log "sudo $*"
+EOF2
+  printf '#!/bin/bash\nprintf %s\n' "$state" >"$MOCK_BIN/dpkg-query"
+  chmod +x "$MOCK_BIN/dpkg-query"
+  run_install --yes
+  assert_eq "ohmydebn $state: installed again" "$([ "$state" = installed ] && echo no || echo yes)" \
+    "$(grep -q 'apt install -y ohmydebn$' "$MOCK_CALLS" && echo yes || echo no)"
+  rm -rf "$SCRATCH_HOME"; mock_cleanup
+done
+
 setup_install
 START_BEFORE=$((EPOCHSECONDS - 500))
 HOME="$SCRATCH_HOME" OHMYDEBN_TEST_OS_RELEASE="$MOCK_DIR/os-release" OHMYDEBN_TEST_KEYRING="$MOCK_DIR/keyring.gpg" PATH="$(mock_path)" OHMYDEBN_RUN_START="$START_BEFORE" \

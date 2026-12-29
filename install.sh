@@ -309,7 +309,12 @@ if [ ! -f "$SOURCES_ARCH_STATE" ]; then
   sudo touch "$SOURCES_ARCH_STATE"
 fi
 
-if ! dpkg -s "ohmydebn" >/dev/null 2>&1; then
+# The second half: removed without being purged (`apt remove ohmydebn`), the
+# package still answers dpkg -s, for its autostart file in /etc, but nothing
+# below it is there to run. (ohmydebn-pkg-installed ships in the package, so
+# it can't be asked here.)
+if ! dpkg -s "ohmydebn" >/dev/null 2>&1 ||
+  [ "$(dpkg-query -W -f='${db:Status-Status}' ohmydebn 2>/dev/null)" = config-files ]; then
   sudo /usr/bin/apt update
   sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt install -y ohmydebn
 fi

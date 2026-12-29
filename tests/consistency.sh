@@ -254,7 +254,8 @@ echo "  checked $CHECKED guarded config files"
 # The exceptions: the -remove scripts (purging what's left of a removed app
 # is their job, as is Microsoft's setup package for PowerShell), and the
 # checks for the ohmydebn package itself, which can run without the helper
-# (it leaves nothing behind when removed, so dpkg -s is right about it).
+# (install.sh asks dpkg-query as well, since the package's autostart file
+# outlives `apt remove`; the others are part of the package).
 
 echo
 echo "-- installed packages are checked with ohmydebn-pkg-installed --"

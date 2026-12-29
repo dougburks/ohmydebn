@@ -542,11 +542,11 @@ done
 
 # ----------------------------------------------------------------- neovim
 section "Neovim"
-# Neovim comes from ohmydebn-neovim, and install/config/nvim.sh copies
-# ohmydebn-neovim-plugins' tested plugins, parsers and Mason tools into each
-# user's ~/.local/share/nvim, so nothing downloads when Neovim starts or the
-# theme changes. These check that copy without starting Neovim (which would
-# write state, and download anything missing).
+# Neovim comes from ohmydebn-neovim, and install/finalization/nvim-plugins.sh
+# copies ohmydebn-neovim-plugins' tested plugins, parsers and Mason tools
+# into each user's ~/.local/share/nvim, so nothing downloads when Neovim
+# starts or the theme changes. These check that copy without starting Neovim
+# (which would write state, and download anything missing).
 NVIM_SEED="$SYSROOT/usr/lib/ohmydebn-neovim-plugins"
 NVIM_DATA="$HOME/.local/share/nvim"
 if ! "$OHMYDEBN/bin/ohmydebn-pkg-installed" ohmydebn-neovim-plugins; then

@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# Unit tests for install/config/nvim.sh: setting up each user's Neovim from
+# Unit tests for install/config/nvim.sh and install/finalization/nvim-plugins.sh:
+# setting up each user's Neovim from
 # the ohmydebn-neovim-plugins package. A new user gets the package's config and
 # plugins; an existing one (the old LazyVim v14 setup with its pins) is
 # migrated once; and whenever the package ships a new tested plugin set,
@@ -18,7 +19,7 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-echo "=== install/config/nvim.sh ==="
+echo "=== install/config/nvim.sh, install/finalization/nvim-plugins.sh ==="
 
 # make_repo <dir> <content>: a one-commit git repo; prints the commit.
 make_repo() {
@@ -70,8 +71,11 @@ EOF2
   CFG="$SCRATCH_HOME/.config/nvim"
   DATA="$SCRATCH_HOME/.local/share/nvim"
   STATE="$SCRATCH_HOME/.local/state/ohmydebn-config"
-  sed "s#/usr/lib/ohmydebn-neovim-plugins#$SEED#g; s#/usr/share/ohmydebn/bin#$MOCK_BIN#g; s#/usr/share/ohmydebn/config#$REPO_ROOT/config#g" \
-    "$REPO_ROOT/install/config/nvim.sh" >"$MOCK_DIR/nvim-patched.sh"
+  local step
+  for step in config/nvim finalization/nvim-plugins; do
+    sed "s#/usr/lib/ohmydebn-neovim-plugins#$SEED#g; s#/usr/share/ohmydebn/bin#$MOCK_BIN#g; s#/usr/share/ohmydebn/config#$REPO_ROOT/config#g" \
+      "$REPO_ROOT/install/$step.sh" >"$MOCK_DIR/${step##*/}-patched.sh"
+  done
 }
 
 teardown() {
@@ -83,8 +87,8 @@ teardown() {
 # install/config/all.sh), so an unguarded failing command would end the
 # install: "run finished" in the output shows it didn't.
 run() {
-  HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash -c 'set -e; source "$1"; echo "run finished"' _ "$MOCK_DIR/nvim-patched.sh" </dev/null >"$MOCK_DIR/out" 2>&1
-  assert_contains "the install carries on past nvim.sh" "$(cat "$MOCK_DIR/out")" "run finished"
+  HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash -c 'set -e; source "$1"; source "$2"; echo "run finished"' _ "$MOCK_DIR/nvim-patched.sh" "$MOCK_DIR/nvim-plugins-patched.sh" </dev/null >"$MOCK_DIR/out" 2>&1
+  assert_contains "the install carries on past both steps" "$(cat "$MOCK_DIR/out")" "run finished"
 }
 
 head_of() { git -C "$1" rev-parse HEAD 2>/dev/null; }
@@ -100,7 +104,7 @@ teardown
 
 # --- sourced like the real install: the rest of the install still runs ---
 setup no
-printf 'source %s\necho after\n' "$MOCK_DIR/nvim-patched.sh" >"$MOCK_DIR/outer.sh"
+printf 'source %s\nsource %s\necho after\n' "$MOCK_DIR/nvim-patched.sh" "$MOCK_DIR/nvim-plugins-patched.sh" >"$MOCK_DIR/outer.sh"
 assert_eq "not installed: sourcing it doesn't end the install" "after" \
   "$(HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash "$MOCK_DIR/outer.sh" </dev/null 2>/dev/null)"
 teardown
@@ -202,6 +206,33 @@ assert_eq "new set: still exactly one backup directory" "1" "$(backups)"
 assert_contains "new set: the backup holds what this refresh replaced" "$(cat "$DATA"/ohmydebn-backup-*/lazy/alpha/plugin.lua)" "alpha 1"
 assert_eq "new set: the user's own plugin still untouched" "$MINE" "$(head_of "$DATA/lazy/my-plugin")"
 assert_eq "new set: the migration isn't repeated" "1" "$(compgen -G "$CFG/lua/plugins/core.lua.disabled-*" | wc -l)"
+teardown
+
+# --- an update that brings the new set: refreshed in that same update ---
+# The real step lists, in their real order, with every other step a stand-in
+# and the package upgraded where an update upgrades it, in updates.sh. The
+# refresh used to be part of config/nvim.sh, before the upgrade, so 4.22.0's
+# Neovim 0.13 came with 0.12's plugins until the next update.
+setup yes
+run
+mkdir -p "$MOCK_DIR/install/config" "$MOCK_DIR/install/finalization"
+for phase in config finalization; do
+  cp "$REPO_ROOT/install/$phase/all.sh" "$MOCK_DIR/install/$phase/"
+  grep -oE "$phase/[A-Za-z0-9._-]+\.sh" "$REPO_ROOT/install/$phase/all.sh" | while read -r step; do
+    : >"$MOCK_DIR/install/$step"
+  done
+done
+cp "$MOCK_DIR/nvim-patched.sh" "$MOCK_DIR/install/config/nvim.sh"
+[[ -e "$MOCK_DIR/install/finalization/nvim-plugins.sh" ]] &&
+  cp "$MOCK_DIR/nvim-plugins-patched.sh" "$MOCK_DIR/install/finalization/nvim-plugins.sh"
+make_seed "$MOCK_DIR/seed-new" 2
+printf 'rm -rf "%s"\nmv "%s" "%s"\n' "$SEED" "$MOCK_DIR/seed-new" "$SEED" >"$MOCK_DIR/install/finalization/updates.sh"
+HOME="$SCRATCH_HOME" PATH="$(mock_path)" OHMYDEBN_INSTALL="$MOCK_DIR/install" \
+  bash -c 'set -e; source "$OHMYDEBN_INSTALL/config/all.sh"; source "$OHMYDEBN_INSTALL/finalization/all.sh"' </dev/null >"$MOCK_DIR/out" 2>&1
+assert_eq "one update: the package was upgraded partway" "lua parser 2" "$(cat "$SEED/data/site/parser/lua.so")"
+assert_eq "one update: the user has the new plugins" "$(head_of "$SEED/data/lazy/alpha")" "$(head_of "$DATA/lazy/alpha")"
+assert_eq "one update: the user has the new parsers" "lua parser 2" "$(cat "$DATA/site/parser/lua.so")"
+assert_eq "one update: marked done for the new set" "$(sha256sum "$SEED/config/lazy-lock.json" | cut -d' ' -f1)" "$(cat "$STATE/nvim-plugins-seeded")"
 teardown
 
 # --- a config of the user's own with no lua/config: the install carries on ---

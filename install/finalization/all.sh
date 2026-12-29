@@ -8,6 +8,7 @@
 # updates.sh would otherwise stop at.
 source $OHMYDEBN_INSTALL/finalization/debconf-answers.sh
 source $OHMYDEBN_INSTALL/finalization/updates.sh
+source $OHMYDEBN_INSTALL/finalization/nvim-plugins.sh
 source $OHMYDEBN_INSTALL/finalization/background-renamed.sh
 source $OHMYDEBN_INSTALL/finalization/theme-carousel-cache.sh
 source $OHMYDEBN_INSTALL/finalization/gtile-restart-flag.sh

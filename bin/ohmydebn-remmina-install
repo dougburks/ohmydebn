@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # Only prompt if the package is not installed at all
-if ! dpkg -s "remmina" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "remmina"; then
   if [ "${1:-}" != "--skip-prompt" ]; then
     echo
     echo "Remmina (remote desktop client) is not currently installed."

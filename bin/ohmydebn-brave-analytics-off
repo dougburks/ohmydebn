@@ -8,9 +8,11 @@
 # while it runs, so a profile is only changed while its browser is closed
 # (its SingletonLock is gone); an open one is tried again next time. A
 # setting already in Local State is the user's and is kept, and each
-# profile's marker makes this once, so a user who turns either back on in
-# brave://settings/privacy keeps it. Run by install/config/brave.sh at every
-# update, and before a browser starts by the two browsers' launchers and by
+# profile's marker makes this once, so a user who turns either back on keeps
+# it: Brave Browser has switches for both in brave://settings/privacy, while
+# Brave Origin has none, so ohmydebn-docs' browser.md gives a command that
+# edits its Local State. Run by install/config/brave.sh at every update, and
+# before a browser starts by the two browsers' launchers and by
 # ohmydebn-browser (Super+B), which run it while that browser is closed.
 
 set -euo pipefail

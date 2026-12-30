@@ -206,7 +206,8 @@ if dpkg -s "ohmydebn" >/dev/null 2>&1; then
     printf '  %s\n' "${FAILED_LIST[@]}"
     echo "If one of them is no longer needed, remove it from /etc/apt/sources.list.d/."
   fi
-  if ! sudo /usr/bin/apt -y install ohmydebn; then
+  # NEEDRESTART_SUSPEND: see ohmydebn-update-system-pkgs.
+  if ! sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt -y install ohmydebn; then
     "$DIR/bin/ohmydebn-headline" "Could not install the latest ohmydebn package - update stopped"
     echo "See the apt output above, then run ohmydebn-update again."
     exit 1

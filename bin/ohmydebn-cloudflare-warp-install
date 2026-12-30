@@ -56,7 +56,7 @@ warp_codename() {
   echo "$codename"
 }
 
-if ! dpkg -s "cloudflare-warp" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "cloudflare-warp"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Cloudflare WARP is not currently installed."

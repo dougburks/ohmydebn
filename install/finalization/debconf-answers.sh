@@ -46,7 +46,7 @@ debconf_record_answers() {
   # /etc/default/keyboard, then asks anyway while the question is unseen
   # (the layout's variant at critical priority, so always). Marking them
   # seen keeps the computed answers, so the file stays as it is.
-  if dpkg -s keyboard-configuration >/dev/null 2>&1 &&
+  if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed keyboard-configuration &&
     grep -Eq '^XKBLAYOUT="?[a-z]' "$DEBCONF_KEYBOARD_CONF" 2>/dev/null; then
     for q in model layout variant; do
       if [ "$(debconf_cmd "fget keyboard-configuration/$q seen" || true)" = false ]; then
@@ -66,7 +66,7 @@ debconf_record_answers() {
   # anywhere else is left for the user to answer. Named as debconf's own
   # question would name it, by its /dev/disk/by-id link where it has one,
   # since /dev/sdX names can change between boots.
-  if dpkg -s grub-pc >/dev/null 2>&1 && [ -e "$DEBCONF_GRUB_DIR/i386-pc/core.img" ] &&
+  if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed grub-pc && [ -e "$DEBCONF_GRUB_DIR/i386-pc/core.img" ] &&
     [ "$(debconf_cmd 'get grub-pc/install_devices' || echo unknown)" = "" ] &&
     [ "$(debconf_cmd 'fget grub-pc/install_devices seen' || true)" = false ]; then
     disk=$(sudo grub-probe -t disk "$DEBCONF_GRUB_DIR" 2>/dev/null || true)

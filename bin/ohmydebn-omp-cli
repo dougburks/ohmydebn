@@ -5,7 +5,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "ohmydebn-oh-my-pi" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-oh-my-pi"; then
   /usr/share/ohmydebn/bin/ohmydebn-omp-install
 fi
 

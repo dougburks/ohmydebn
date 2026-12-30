@@ -2,11 +2,11 @@
 
 set -euo pipefail
 
-if ! dpkg -s "tcpdump" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "tcpdump"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "tcpdump" /usr/share/ohmydebn/bin/ohmydebn-tcpdump-install
 fi
 
-if dpkg -s "tcpdump" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "tcpdump"; then
   # tcpdump has no GUI, so "launching" it means opening a terminal already
   # running --help - a starting point for whatever capture options the
   # user actually needs - then dropping into an interactive shell in that

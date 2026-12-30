@@ -16,7 +16,7 @@ PACKAGES=(podman uidmap passt)
 
 missing=()
 for pkg in "${PACKAGES[@]}"; do
-  dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+  /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$pkg" || missing+=("$pkg")
 done
 
 if [[ "${1:-}" == "--missing" && ${#missing[@]} -gt 0 ]]; then

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "brave-origin" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "brave-origin"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Brave Origin" /usr/share/ohmydebn/bin/ohmydebn-brave-origin-install
 fi
 
@@ -11,6 +11,6 @@ fi
 # Quick once done: it only checks its markers.
 /usr/share/ohmydebn/bin/ohmydebn-brave-analytics-off || true
 
-if dpkg -s "brave-origin" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "brave-origin"; then
   /usr/bin/brave-origin --skip-origin-startup-dialog
 fi

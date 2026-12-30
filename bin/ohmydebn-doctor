@@ -131,7 +131,7 @@ if is_systemd; then echo "  init: systemd"; else echo "  init: not systemd (Devu
 
 # -------------------------------------------------------------- packages
 section "Packages"
-if dpkg -s ohmydebn >/dev/null 2>&1; then
+if "$OHMYDEBN/bin/ohmydebn-pkg-installed" ohmydebn; then
   ok "ohmydebn package installed"
   PKG_VERSION=$(dpkg-query -W -f='${Version}' ohmydebn 2>/dev/null || echo "?")
   TREE_VERSION=$(cat "$OHMYDEBN/VERSION" 2>/dev/null || echo "?")
@@ -139,8 +139,8 @@ if dpkg -s ohmydebn >/dev/null 2>&1; then
 else
   fail "ohmydebn package installed"
 fi
-check "ohmydebn-gtile package installed" dpkg -s ohmydebn-gtile
-check "ohmydebn-themes package installed" dpkg -s ohmydebn-themes
+check "ohmydebn-gtile package installed" "$OHMYDEBN/bin/ohmydebn-pkg-installed" ohmydebn-gtile
+check "ohmydebn-themes package installed" "$OHMYDEBN/bin/ohmydebn-pkg-installed" ohmydebn-themes
 OHMYDEBN_CHANNEL="stable"
 grep -q 'packages-testing\.ohmydebn\.org' "$SYSROOT/etc/apt/sources.list.d/ohmydebn.sources" 2>/dev/null && OHMYDEBN_CHANNEL="testing"
 check "OhMyDebn apt source present ($OHMYDEBN_CHANNEL channel)" test -f "$SYSROOT/etc/apt/sources.list.d/ohmydebn.sources"
@@ -154,7 +154,7 @@ if [ -f "$DEPS_FILE" ]; then
   MISSING=()
   while IFS= read -r pkg; do
     [ -z "$pkg" ] && continue
-    dpkg -s "$pkg" >/dev/null 2>&1 || MISSING+=("$pkg")
+    "$OHMYDEBN/bin/ohmydebn-pkg-installed" "$pkg" || MISSING+=("$pkg")
   done < <(sed -n '/^PACKAGES=(/,/^)/p' "$DEPS_FILE" | grep -v '^PACKAGES=(\|^)' | sed 's/#.*//' | tr -s ' \t' '\n' | grep -v '^\s*$')
   if [ ${#MISSING[@]} -eq 0 ]; then ok "every package in dependencies.sh is installed"; else fail "every package in dependencies.sh is installed" "missing: ${MISSING[*]}"; fi
 else
@@ -280,7 +280,7 @@ cinnamon) echo "  lock screen: Cinnamon's" ;;
 custom) echo "  lock screen: a custom command set in Cinnamon's screensaver settings" ;;
 xscreensaver)
   echo "  lock screen: XScreenSaver"
-  check "XScreenSaver lock screen: xscreensaver installed" dpkg -s xscreensaver
+  check "XScreenSaver lock screen: xscreensaver installed" "$OHMYDEBN/bin/ohmydebn-pkg-installed" xscreensaver
   check "XScreenSaver lock screen: starts at login" test -f "$HOME/.config/autostart/ohmydebn-xscreensaver.desktop"
   # ohmydebn-lock decides which requests lock (--lock locks regardless), so
   # XScreenSaver's own lock setting is off: on, an idle timeout set to
@@ -361,7 +361,7 @@ if [ ${#BROKEN_TOML[@]} -eq 0 ]; then ok "terminal config files parse"; else fai
 # install/config/alacritty.sh converts it on the next update, and tells
 # the old form apart the same way.
 ALACRITTY_TOML="$HOME/.config/alacritty/alacritty.toml"
-if [ -f "$ALACRITTY_TOML" ] && dpkg -s alacritty >/dev/null 2>&1; then
+if [ -f "$ALACRITTY_TOML" ] && "$OHMYDEBN/bin/ohmydebn-pkg-installed" alacritty; then
   ALACRITTY_VERSION=$(dpkg-query -W -f='${Version}' alacritty 2>/dev/null || true)
   if [ -n "$ALACRITTY_VERSION" ] && dpkg --compare-versions "$ALACRITTY_VERSION" ge 0.14.0; then
     if { grep -qE '^import[[:space:]]*=' "$ALACRITTY_TOML" && ! grep -qE '^\[general\][[:space:]]*$' "$ALACRITTY_TOML"; } ||
@@ -377,7 +377,7 @@ if [ -L "$BG_LINK" ] && [ -f "$(readlink -f "$BG_LINK")" ]; then ok "current bac
 # ohmydebn-theme-set-fastfetch links fastfetch's config to the current
 # theme's config.jsonc (or OhMyDebn's default); a dangling link leaves
 # fastfetch (Ctrl+Shift+S) on its own defaults, without OhMyDebn's lines.
-if dpkg -s fastfetch >/dev/null 2>&1; then
+if "$OHMYDEBN/bin/ohmydebn-pkg-installed" fastfetch; then
   if [ -f "$(readlink -f "$HOME/.config/fastfetch/config.jsonc")" ]; then
     # The tilde is descriptive, not a path to expand.
     # shellcheck disable=SC2088
@@ -463,7 +463,7 @@ else
   NTP_SYNCED=$(timedatectl show -p NTPSynchronized --value 2>/dev/null || true)
   if [ "$NTP_SYNCED" = yes ]; then
     ok "clock synchronized"
-  elif dpkg -s chrony >/dev/null 2>&1 && ! pgrep -x chronyd >/dev/null 2>&1; then
+  elif "$OHMYDEBN/bin/ohmydebn-pkg-installed" chrony && ! pgrep -x chronyd >/dev/null 2>&1; then
     # Installed but never started: Kali leaves the services it installs
     # turned off. Turning it on is the user's call, so say how.
     if is_systemd; then
@@ -482,7 +482,7 @@ PENDING=$(apt list --upgradable 2>/dev/null | sed -n 's#^\(ohmydebn[^/]*\)/.*#\1
 [ -n "$PENDING" ] && echo "  OhMyDebn updates available: $PENDING- run: ohmydebn-update"
 # install/config/ufw.sh turns the firewall on (deny incoming). ufw.conf is
 # readable without root, unlike `ufw status`.
-if dpkg -s ufw >/dev/null 2>&1; then
+if "$OHMYDEBN/bin/ohmydebn-pkg-installed" ufw; then
   if grep -qE '^ENABLED=yes' "$SYSROOT/etc/ufw/ufw.conf" 2>/dev/null; then ok "firewall (ufw) enabled"; else fail "firewall (ufw) enabled" "run: sudo ufw enable"; fi
 else
   skip "firewall (ufw) enabled" "ufw not installed"
@@ -496,7 +496,7 @@ fi
 # Update > Firmware on a UEFI machine needs fwupd's Secure Boot-signed EFI
 # binary (fwupd-signed), which isn't installed with fwupd where recommended
 # packages are off (MX Linux).
-if [ -d "$SYSROOT/sys/firmware/efi" ] && dpkg -s fwupd >/dev/null 2>&1; then
+if [ -d "$SYSROOT/sys/firmware/efi" ] && "$OHMYDEBN/bin/ohmydebn-pkg-installed" fwupd; then
   if compgen -G "$SYSROOT/usr/lib*/fwupd/efi/fwupd*.efi.signed" >/dev/null; then ok "firmware updates: fwupd's signed EFI binary installed"; else fail "firmware updates: fwupd's signed EFI binary installed" "run: sudo apt install fwupd-signed"; fi
 fi
 # AMD's Radeon 890M (PCI 1002:150e, in the Framework Laptop 13 Pro AMD)
@@ -542,14 +542,14 @@ done
 
 # ----------------------------------------------------------------- neovim
 section "Neovim"
-# Neovim comes from ohmydebn-neovim, and install/config/nvim.sh copies
-# ohmydebn-neovim-plugins' tested plugins, parsers and Mason tools into each
-# user's ~/.local/share/nvim, so nothing downloads when Neovim starts or the
-# theme changes. These check that copy without starting Neovim (which would
-# write state, and download anything missing).
+# Neovim comes from ohmydebn-neovim, and install/finalization/nvim-plugins.sh
+# copies ohmydebn-neovim-plugins' tested plugins, parsers and Mason tools
+# into each user's ~/.local/share/nvim, so nothing downloads when Neovim
+# starts or the theme changes. These check that copy without starting Neovim
+# (which would write state, and download anything missing).
 NVIM_SEED="$SYSROOT/usr/lib/ohmydebn-neovim-plugins"
 NVIM_DATA="$HOME/.local/share/nvim"
-if ! dpkg -s ohmydebn-neovim-plugins >/dev/null 2>&1; then
+if ! "$OHMYDEBN/bin/ohmydebn-pkg-installed" ohmydebn-neovim-plugins; then
   skip "Neovim checks" "ohmydebn-neovim-plugins not installed"
 else
   NVIM_PKG_VERSION=$(dpkg-query -W -f='${Version}' ohmydebn-neovim 2>/dev/null || echo "?")
@@ -776,21 +776,31 @@ check "~/.local/state/omarchy/current -> ~/.config/ohmydebn/current" test "$(rea
 check "omarchy CLI shim present (Aether >= 4.29.9)" test -x "$OHMYDEBN/bin/omarchy"
 
 # ---------------------------------------------------------- optional apps
+# VS Code: a No to its package's question about Microsoft's repository
+# (until 4.22.0 the installer let it ask) left apt with nowhere to update it
+# from. Any repository will do: Raspberry Pi OS has VS Code in its own. Only
+# a note, since the No may have been meant. Reinstalling is the way back:
+# the question isn't asked again, and an update has removed the pin.
+VSCODE_NO_REPO=false
+if [ "$(dpkg-query -W -f='${db:Status-Status}' code 2>/dev/null)" = installed ] &&
+  ! LC_ALL=C apt-cache policy code 2>/dev/null | grep -E '^ +-?[0-9]+ [a-z+]+:/' >/dev/null; then
+  VSCODE_NO_REPO=true
+fi
 # An optional app whose package is installed but not what it needs to run:
 # Debian's uxplay pulls in almost none of the GStreamer plugins UxPlay
 # requires (it wouldn't start on Linux Mint), and podman only recommends
 # the rootless extras (seen missing on LCOS). The -installed helpers own
 # each list, as they do for the installers and launchers.
-if dpkg -s uxplay >/dev/null 2>&1 || dpkg -s podman >/dev/null 2>&1; then
+if [ "$VSCODE_NO_REPO" = true ] || "$OHMYDEBN/bin/ohmydebn-pkg-installed" uxplay || "$OHMYDEBN/bin/ohmydebn-pkg-installed" podman; then
   section "Optional apps"
-  if dpkg -s uxplay >/dev/null 2>&1; then
+  if "$OHMYDEBN/bin/ohmydebn-pkg-installed" uxplay; then
     if APP_MISSING=$("$OHMYDEBN/bin/ohmydebn-uxplay-installed" --missing); then
       ok "UxPlay has the GStreamer plugins it needs"
     else
       fail "UxPlay has the GStreamer plugins it needs" "missing: ${APP_MISSING//$'\n'/ } - run: ohmydebn-uxplay-install"
     fi
   fi
-  if dpkg -s podman >/dev/null 2>&1; then
+  if "$OHMYDEBN/bin/ohmydebn-pkg-installed" podman; then
     if APP_MISSING=$("$OHMYDEBN/bin/ohmydebn-podman-installed" --missing); then
       ok "Podman has what rootless containers need"
     else
@@ -802,6 +812,10 @@ if dpkg -s uxplay >/dev/null 2>&1 || dpkg -s podman >/dev/null 2>&1; then
       echo '  IPv6 is off in all your Podman containers (pasta_options = ["-4"] in ~/.config/containers/containers.conf,'
       echo "  added by SO-CRATES before OhMyDebn 4.9.0) - delete that line unless you set it yourself"
     fi
+  fi
+  if [ "$VSCODE_NO_REPO" = true ]; then
+    echo "  Visual Studio Code gets no updates: apt has no repository for it. To get them, reinstall it"
+    echo "  (your settings and extensions stay): ohmydebn-code-remove && ohmydebn-code-install"
   fi
 fi
 

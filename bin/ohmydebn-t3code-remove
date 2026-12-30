@@ -17,4 +17,19 @@ else
   sudo /usr/bin/apt update
   sudo /usr/bin/apt -y purge ohmydebn-t3code
   sudo /usr/bin/apt -y autoremove
+
+  # What the app itself put in the user's home to start it: the `t3` command
+  # (a link to a script in ~/.t3/bin) and its handler for t3code:// links.
+  # Without the app neither works. Only its own are removed: a t3 that's
+  # something else, or a handler for another copy of T3 Code, stays.
+  for LINK in "$HOME/.local/bin/t3" "$HOME/bin/t3"; do
+    if [[ -L "$LINK" && "$(readlink "$LINK")" == */.t3/bin/t3 ]] &&
+      grep -qs "^app='/usr/lib/ohmydebn-t3code/" "$LINK"; then
+      rm -f "$LINK"
+    fi
+  done
+  HANDLER="${XDG_DATA_HOME:-$HOME/.local/share}/applications/com.t3tools.T3Code.desktop"
+  if grep -qs '^Exec=/usr/lib/ohmydebn-t3code/' "$HANDLER"; then
+    rm -f "$HANDLER"
+  fi
 fi

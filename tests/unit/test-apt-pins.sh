@@ -33,6 +33,7 @@ STUB
 #!/bin/bash
 pkg="${!#}"
 if [[ " ${MOCK_INSTALLED:-} " == *" $pkg "* ]]; then printf installed
+elif [[ " ${MOCK_HALF:-} " == *" $pkg "* ]]; then printf half-configured
 elif [[ " ${MOCK_REMOVED:-} " == *" $pkg "* ]]; then printf config-files
 else exit 1
 fi
@@ -73,6 +74,14 @@ setup
 repo tailscale tailscale.pref /usr/share/keyrings/tailscale-archive-keyring.gpg
 MOCK_REMOVED="tailscale" prune
 assert_eq "removed, not purged: counts as gone" "no" "$(there /etc/apt/sources.list.d/tailscale.list)"
+mock_cleanup
+
+# --- half set up (its setup script failed): still installed, repo stays ---
+setup
+repo tailscale tailscale.pref /usr/share/keyrings/tailscale-archive-keyring.gpg
+MOCK_HALF="tailscale" prune
+assert_eq "half set up: its repo stays" "yes" "$(there /etc/apt/sources.list.d/tailscale.list)"
+assert_eq "half set up: its pin stays" "yes" "$(there /etc/apt/preferences.d/tailscale.pref)"
 mock_cleanup
 
 # --- Antigravity's key lives under /etc/apt/keyrings ---

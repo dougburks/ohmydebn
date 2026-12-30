@@ -29,7 +29,7 @@ if [ ! -f $SPICE_VDAGENT_STATE ]; then
     # Debian Forky includes a newer version of spice-vdagent.
     # This newer version has a regression where it won't resize the screen properly.
     # We need to force a downgrade to the working version.
-    sudo /usr/bin/apt -y install spice-vdagent=0.22.1-4.1 --allow-downgrades
+    sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt -y install spice-vdagent=0.22.1-4.1 --allow-downgrades
 
     # Next we need to pin the version so that it can't be updated later
     sudo mkdir -p /etc/apt/preferences.d/

@@ -32,7 +32,7 @@
 #   command and/or key in place. Any key you use here is automatically
 #   removed from whichever stock keybinding had it before.
 
-# keybinding "Slack" "/usr/share/ohmydebn/bin/ohmydebn-launch-webapp https://slack.com" "['<Super>S']"
+# keybinding "Slack" "/usr/share/ohmydebn/bin/ohmydebn-launch-webapp https://slack.com" "['<Super>M']"
 # keybinding "Neovim" "/usr/share/ohmydebn/bin/ohmydebn-neovim" "['<Super>V']"
 # keybinding "Browser" "/usr/bin/firefox" "['<Super>B']"
 

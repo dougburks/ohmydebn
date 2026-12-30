@@ -7,7 +7,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
   SKIP_PROMPT=true
 fi
 
-if ! dpkg -s "deskflow" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "deskflow"; then
   # Not every supported distro has it (see ohmydebn-pkg-available).
   /usr/share/ohmydebn/bin/ohmydebn-pkg-available deskflow "Deskflow" || exit 1
 

@@ -2,10 +2,10 @@
 
 set -euo pipefail
 
-if ! dpkg -s "gnome-boxes" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "gnome-boxes"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Boxes" /usr/share/ohmydebn/bin/ohmydebn-boxes-install
 fi
 
-if dpkg -s "gnome-boxes" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "gnome-boxes"; then
   /usr/bin/gnome-boxes
 fi

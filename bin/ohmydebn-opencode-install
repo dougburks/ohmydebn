@@ -9,7 +9,7 @@ fi
 
 # Check to see if new package is installed
 NEWLY_INSTALLED=false
-if ! dpkg -s "ohmydebn-opencode-cli" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-opencode-cli"; then
   NEWLY_INSTALLED=true
   if [ "$SKIP_PROMPT" = false ]; then
     echo
@@ -48,7 +48,9 @@ fi
 # installer: this used to update and reinstall on every run.
 if [ "$NEWLY_INSTALLED" = true ]; then
   sudo /usr/bin/apt update
-  sudo /usr/bin/apt -y install ohmydebn-opencode-cli
+  # NEEDRESTART_SUSPEND: an update runs this too (ohmydebn-opencode-migrate);
+  # see ohmydebn-update-system-pkgs.
+  sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt -y install ohmydebn-opencode-cli
 fi
 
 # Freshly installed onto a system that may already have a default AI

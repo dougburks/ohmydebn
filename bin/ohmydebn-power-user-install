@@ -18,7 +18,7 @@ echo "(Virtual Machine Manager, Brave Origin, GIMP, Podman, and more)."
 echo
 if [ -n "$REMOVE" ]; then
   echo "These apps will be removed:"
-  sed 's/^/  /' <<<"$REMOVE"
+  echo "$REMOVE"
 else
   echo "None of the apps it removes are installed, so nothing will be removed."
 fi

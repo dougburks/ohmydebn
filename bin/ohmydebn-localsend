@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # If not installed, then offer to install it
-if ! dpkg -s "localsend" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "localsend"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "LocalSend" /usr/share/ohmydebn/bin/ohmydebn-localsend-install
 fi
 
@@ -11,6 +11,6 @@ fi
 # links it as /usr/bin/localsend_app, which its own menu entry runs too.
 # This used to run /usr/share/localsend_app/localsend_app, which the
 # package no longer has, so the hotkey quietly did nothing.
-if dpkg -s "localsend" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "localsend"; then
   /usr/bin/localsend_app
 fi

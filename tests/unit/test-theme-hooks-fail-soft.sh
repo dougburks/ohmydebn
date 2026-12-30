@@ -45,7 +45,7 @@ STUB
   for tool in jq mktemp mv rm cat chmod grep sed mkdir basename dirname readlink head seq diff; do
     ln -sf "$(command -v "$tool")" "$MOCK_DIR/sysbin/$tool"
   done
-  HOME="$MOCK_DIR/home" PATH="$MOCK_BIN:$MOCK_DIR/sysbin" /bin/bash "$REPO_ROOT/bin/ohmydebn-theme-set-claude" "$@" </dev/null >/dev/null 2>&1
+  HOME="$MOCK_DIR/home" PATH="$MOCK_BIN:$MOCK_DIR/sysbin" /bin/bash "$(with_pkg_stub "$REPO_ROOT/bin/ohmydebn-theme-set-claude")" "$@" </dev/null >/dev/null 2>&1
 }
 
 # --- claude: invalid settings.json is left alone, hook succeeds ---

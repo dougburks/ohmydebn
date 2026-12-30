@@ -11,7 +11,7 @@
 # nothing has been changed yet, and the next update tries again.
 APT_DIR="${OHMYDEBN_TEST_APT_DIR:-/etc/apt}"
 if [ -f "$APT_DIR/preferences.d/powershell.pref" ] &&
-  dpkg -s powershell >/dev/null 2>&1 && dpkg -s packages-microsoft-prod >/dev/null 2>&1; then
+  /usr/share/ohmydebn/bin/ohmydebn-pkg-installed powershell && dpkg -s packages-microsoft-prod >/dev/null 2>&1; then
   /usr/share/ohmydebn/bin/ohmydebn-headline "Moving PowerShell to a checked Microsoft repository setup"
   if ! /usr/share/ohmydebn/bin/ohmydebn-powershell-repo ensure; then
     echo "PowerShell's repository setup wasn't changed. The next update will try again."

@@ -12,13 +12,13 @@ fi
 # daemon came alone, with no command to use it. Ubuntu's docker.io has the
 # command itself, at the same path, and there's no docker-cli package. An
 # install missing the command isn't done, so this finishes it.
-if dpkg -s "docker.io" >/dev/null 2>&1 && [ -x /usr/bin/docker ]; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "docker.io" && [ -x /usr/bin/docker ]; then
   echo
   echo "Docker is already installed."
 else
   if [ "$SKIP_PROMPT" = false ]; then
     echo
-    if dpkg -s "docker.io" >/dev/null 2>&1; then
+    if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "docker.io"; then
       echo "Docker is installed, but without its docker command."
     else
       echo "Docker is not currently installed."

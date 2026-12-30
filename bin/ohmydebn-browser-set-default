@@ -81,7 +81,7 @@ lookup() {
     # Debian's deb, or Ubuntu's strictly-confined snap: no /usr/bin/chromium,
     # a /snap/bin dispatcher symlink, and a snapd-scheme desktop id.
     NAME="Chromium"
-    if snap list chromium >/dev/null 2>&1 && ! dpkg -s chromium >/dev/null 2>&1; then
+    if snap list chromium >/dev/null 2>&1 && ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed chromium; then
       BIN=/snap/bin/chromium; DESKTOP=chromium_chromium.desktop
     else
       BIN=/usr/bin/chromium; DESKTOP=chromium.desktop
@@ -104,10 +104,10 @@ installed() {
   # Ubuntu's "firefox" package is only a stub that installs the snap, whose
   # binary and desktop id differ; it isn't offered as a default here.
   if [ "$1" = firefox ]; then
-    dpkg -s firefox >/dev/null 2>&1 && ! snap list firefox >/dev/null 2>&1
+    /usr/share/ohmydebn/bin/ohmydebn-pkg-installed firefox && ! snap list firefox >/dev/null 2>&1
     return
   fi
-  dpkg -s "$1" >/dev/null 2>&1 && return 0
+  /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$1" && return 0
   [ "$1" = chromium ] && snap list chromium >/dev/null 2>&1
 }
 

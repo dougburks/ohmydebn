@@ -37,6 +37,7 @@ mock_init() {
   # -f is what makes the "call mock_log from inside a stub" usage below
   # actually work there instead of silently doing nothing.
   export -f mock_log
+  stub_pkg_installed
 }
 
 mock_cleanup() {
@@ -50,6 +51,32 @@ mock_bin() {
   local name="$1"
   cat >"$MOCK_BIN/$name"
   chmod +x "$MOCK_BIN/$name"
+}
+
+# Stand-in for ohmydebn-pkg-installed, which most scripts ask whether a
+# package is there: it passes the question to the test's own dpkg stub
+# (`dpkg -s <package>`), so a test says what's installed in one place. The
+# real one's rules have their own test (test-pkg-installed.sh). mock_init
+# puts it in the mock bin; a test whose scripts look elsewhere names that
+# directory.
+# Usage: stub_pkg_installed [dir]
+# shellcheck disable=SC2120 # the tests that source this pass one
+stub_pkg_installed() {
+  local dir="${1:-$MOCK_BIN}"
+  mkdir -p "$dir"
+  printf '#!/bin/bash\ndpkg -s "$1" >/dev/null 2>&1\n' >"$dir/ohmydebn-pkg-installed"
+  chmod +x "$dir/ohmydebn-pkg-installed"
+}
+
+# Prints the path of a copy of a script that asks the stand-in above, for a
+# test that otherwise runs the script as it is.
+# Usage: with_pkg_stub <script>
+with_pkg_stub() {
+  local copy
+  copy="$MOCK_DIR/with-pkg-stub-$(basename "$1")"
+  sed "s#/usr/share/ohmydebn/bin/ohmydebn-pkg-installed#$MOCK_BIN/ohmydebn-pkg-installed#g" "$1" >"$copy"
+  chmod +x "$copy"
+  echo "$copy"
 }
 
 # Stand-ins for the checks installers run before anything else

@@ -34,7 +34,7 @@ mock_bin sudo <<'EOF'
 echo "$*" >>"$MOCK_CALLS"
 exit 0
 EOF
-PATH="$(mock_path)" bash "$SCRIPT" --skip-prompt </dev/null >/dev/null 2>&1
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" --skip-prompt </dev/null >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "large glob match: still detected and purged despite SIGPIPE risk" "$CALLS" "purge libreoffice*"
 mock_cleanup
@@ -56,7 +56,7 @@ mock_bin sudo <<'EOF'
 echo "$*" >>"$MOCK_CALLS"
 exit 0
 EOF
-PATH="$(mock_path)" bash "$SCRIPT" --skip-prompt </dev/null >/dev/null 2>&1
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" --skip-prompt </dev/null >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "batching: brasero and firefox* purged in one call" "$CALLS" "purge brasero firefox*"
 mock_cleanup
@@ -76,12 +76,16 @@ mock_bin sudo <<'EOF'
 #!/bin/bash
 exit 0
 EOF
+mock_bin apt-get <<'EOF'
+#!/bin/bash
+exit 0
+EOF
 sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g" "$SCRIPT" >"$MOCK_BIN/ohmydebn-pkg-remove-all-optional"
 chmod +x "$MOCK_BIN/ohmydebn-pkg-remove-all-optional"
 DEFAULT_OUTPUT=$(PATH="$(mock_path)" bash "$MOCK_BIN/ohmydebn-pkg-remove-all-optional" </dev/null 2>&1)
 SKIP_OUTPUT=$(PATH="$(mock_path)" bash "$MOCK_BIN/ohmydebn-pkg-remove-all-optional" --skip-prompt </dev/null 2>&1)
 assert_contains "default: shows confirmation prompt" "$DEFAULT_OUTPUT" "Press Enter to continue"
-assert_contains "default: names what it will remove before asking" "$DEFAULT_OUTPUT" "  abiword"
+assert_contains "default: names what it will remove before asking" "$DEFAULT_OUTPUT" "  AbiWord"
 assert_not_contains "--skip-prompt: does not show confirmation prompt" "$SKIP_OUTPUT" "Press Enter to continue"
 mock_cleanup
 
@@ -108,7 +112,7 @@ if [[ "$1" == "/usr/bin/apt" && "$3" == "purge" ]]; then
 fi
 exit 0
 EOF
-PATH="$(mock_path)" bash "$SCRIPT" --skip-prompt </dev/null >/dev/null 2>&1
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" --skip-prompt </dev/null >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "purge batch failure: attempted as one batch first" "$CALLS" "purge brasero firefox*"
 assert_contains "purge batch failure: falls back to brasero alone" "$CALLS" "purge brasero
@@ -247,6 +251,13 @@ STUB
 echo "$name \$*" >>"\$MOCK_CALLS"
 STUB
   done
+  # The simulated autoremove behind --list.
+  mock_bin apt-get <<'STUB'
+#!/bin/bash
+[ "$*" = "-s autoremove" ] || { echo "apt-get $*" >>"$MOCK_CALLS"; exit 1; }
+echo "Reading package lists..."
+for package in ${MOCK_UNNEEDED:-}; do echo "Remv $package [1.0]"; done
+STUB
   printf 'ID=debian\n' >"$MOCK_DIR/os-release"
   sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g" "$SCRIPT" >"$MOCK_DIR/patched.sh"
 }
@@ -277,10 +288,59 @@ mock_cleanup
 
 setup_mixed
 run_mixed --distro-apps-only --list
-assert_eq "--list: the installed apps it would remove, nothing else" "libreoffice
-thunderbird" "$OUTPUT"
+assert_eq "--list: the installed apps it would remove, by name, and what goes with them" "  LibreOffice
+  Thunderbird
+
+Packages that depend on them, or that only they needed, go too." "$OUTPUT"
 assert_eq "--list: changes nothing" "" "$(cat "$MOCK_CALLS")"
+# Raspberry Pi OS's old kernel headers went without a word.
+export MOCK_UNNEEDED="linux-headers-6.12.1-rpi linux-kbuild-6.12.1"
+run_mixed --distro-apps-only --list
+unset MOCK_UNNEEDED
+assert_contains "--list: packages nothing needed already are named, since autoremove takes them too" "$OUTPUT" \
+  "which nothing on your system needs any more:
+  linux-headers-6.12.1-rpi linux-kbuild-6.12.1"
+run_mixed --list
+assert_eq "--list: apps with their own remove script by name too, and Docker's two packages once" "  LibreOffice
+  Thunderbird
+  Distrobox
+  Docker
+  LocalSend
+  Claude Code
+  Pi" "$(sed '/^$/,$d' <<<"$OUTPUT")"
 mock_cleanup
+
+# Nothing to remove: nothing listed, nothing asked, and no autoremove either
+# (it used to run after being told nothing would be removed).
+setup_mixed
+mock_bin dpkg <<'STUB'
+#!/bin/bash
+exit 1
+STUB
+cp "$MOCK_DIR/patched.sh" "$MOCK_BIN/ohmydebn-pkg-remove-all-optional"
+chmod +x "$MOCK_BIN/ohmydebn-pkg-remove-all-optional"
+export MOCK_UNNEEDED="linux-headers-6.12.1-rpi"
+run_mixed --list
+assert_eq "none installed: --list prints nothing" "" "$OUTPUT"
+run_mixed
+assert_contains "none installed: says so" "$OUTPUT" "nothing to remove"
+assert_not_contains "none installed: doesn't ask" "$OUTPUT" "Press Enter"
+run_mixed --skip-prompt --distro-apps-only
+assert_eq "none installed: no purge, no autoremove" "" "$(cat "$MOCK_CALLS")"
+unset MOCK_UNNEEDED
+mock_cleanup
+
+# The AI tools go by the same names here as in ohmydebn-ai-set-default.
+AI_NAMES=$(
+  eval "$(sed -n '/^display_name() {/,/^}/p; /^package_of() {/,/^}/p' "$REPO_ROOT/bin/ohmydebn-ai-set-default")"
+  for tool in opencode opencode-desktop claude-code claude-desktop chatgpt codex grok crush omp pi t3code herdr herdr-app vscode; do
+    echo "$(package_of "$tool")|$(display_name "$tool")"
+  done
+)
+WRONG=$(while IFS='|' read -r package name; do
+  grep -qE "^  \"$package\|([a-z0-9-]+\|)?$name\"$" "$SCRIPT" || echo "$package ($name)"
+done <<<"$AI_NAMES")
+assert_eq "every AI tool is on the lists, under its usual name" "" "$WRONG"
 
 # Scenario 6: on Kali, Firefox is Kali's default and only preinstalled
 # browser (unlike the Debian Cinnamon ISO, which also ships other apps
@@ -303,7 +363,7 @@ echo "$*" >>"$MOCK_CALLS"
 exit 0
 EOF
 echo "ID=kali" >"$MOCK_DIR/os-release"
-OHMYDEBN_TEST_OS_RELEASE="$MOCK_DIR/os-release" PATH="$(mock_path)" bash "$SCRIPT" --skip-prompt </dev/null >/dev/null 2>&1
+OHMYDEBN_TEST_OS_RELEASE="$MOCK_DIR/os-release" PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" --skip-prompt </dev/null >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "Kali: brasero still purged" "$CALLS" "purge brasero"
 assert_not_contains "Kali: firefox* left alone" "$CALLS" "firefox*"

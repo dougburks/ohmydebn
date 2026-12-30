@@ -241,8 +241,8 @@ For "make me an app" requests, including the AI button's Make an app.
 
 For "something isn't working" requests, including the AI button's Fix my desktop.
 
-1. Run `ohmydebn-doctor` (it only reads, and needs no sudo). It prints one line per check, `ok`, `FAIL` or `skip`, and most `FAIL` lines end with the command that fixes them. Don't pass `--exercise-tiling` unless the user asks for it: that opens terminal windows and changes the tiling mode while it runs.
-2. Explain each `FAIL` in plain language, then ask what the user is seeing. Their problem may be something the doctor doesn't check, and a `FAIL` may be unrelated to it.
+1. Run `ohmydebn-doctor` (it only reads, and needs no sudo). It prints one line per check, `ok`, `FAIL` or `skip`, and most `FAIL` lines end with the command that fixes them. Indented lines without one of those words are notes, such as a reboot that's needed or an app that gets no updates. Don't pass `--exercise-tiling` unless the user asks for it: that opens terminal windows and changes the tiling mode while it runs.
+2. Explain each `FAIL`, and any note that matters, in plain language, then ask what the user is seeing. Their problem may be something the doctor doesn't check, and a `FAIL` may be unrelated to it.
 3. Fix the smallest thing that explains the problem, and say what you'll change before you change it. Ask before running anything with `sudo`, and back up a config file before editing it (Pattern 1).
 4. Run `ohmydebn-doctor` again, and check with the user that the problem is gone.
 5. Don't reach for `ohmydebn-reset-config` (Pattern 5) or a reinstall unless the targeted fixes failed, and only once the user agrees.
@@ -304,7 +304,7 @@ never by slot number. Three verbs:
 
 ```bash
 # add a keybinding, or change the stock keybinding of that name (command and/or key)
-keybinding "Slack" "/usr/share/ohmydebn/bin/ohmydebn-launch-webapp https://slack.com" "['<Super>S']"
+keybinding "Slack" "/usr/share/ohmydebn/bin/ohmydebn-launch-webapp https://slack.com" "['<Super>M']"
 keybinding "Neovim" "/usr/share/ohmydebn/bin/ohmydebn-neovim" "['<Super>V']"
 # remove a stock keybinding's key
 keybinding-unbind "X"

@@ -43,7 +43,7 @@ echo "$NAME can't run on this system."
 echo "Its background service is started only by systemd, and this system starts"
 echo "its services another way (as Devuan, LCOS and MX Linux with sysvinit do)."
 
-if ! dpkg -s "$PACKAGE" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$PACKAGE"; then
   echo
   echo "Nothing was installed."
   exit 1

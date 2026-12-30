@@ -90,7 +90,6 @@ if _USE_XWAYLAND:
 Gtk.Window.set_default_icon_name("ohmydebn")
 
 import configparser
-import os
 import re
 import concurrent.futures
 import hashlib
@@ -293,6 +292,13 @@ def _strip_exec_field_codes(exec_line):
     return [tok.replace("%%", "%") for tok in tokens if tok not in _EXEC_FIELD_CODES]
 
 
+def _desktop_bool(section, key):
+    """A desktop file's true/false key. Not getboolean(), which raises on
+    anything else (`Terminal=`, `NoDisplay=true;`): one such file, from any
+    package, stopped the whole app list from loading."""
+    return section.get(key, "").strip().lower() in ("true", "1")
+
+
 def _parse_desktop_file(path, current_desktop):
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     try:
@@ -304,7 +310,7 @@ def _parse_desktop_file(path, current_desktop):
     section = parser["Desktop Entry"]
     if section.get("Type", "Application") != "Application":
         return None
-    if section.getboolean("NoDisplay", fallback=False) or section.getboolean("Hidden", fallback=False):
+    if _desktop_bool(section, "NoDisplay") or _desktop_bool(section, "Hidden"):
         return None
     only_show_in = set(filter(None, section.get("OnlyShowIn", "").split(";")))
     not_show_in = set(filter(None, section.get("NotShowIn", "").split(";")))
@@ -323,7 +329,7 @@ def _parse_desktop_file(path, current_desktop):
         return None
     if not exec_tokens:
         return None
-    if section.getboolean("Terminal", fallback=False):
+    if _desktop_bool(section, "Terminal"):
         exec_tokens = ["x-terminal-emulator", "-e"] + exec_tokens
 
     return name, exec_tokens, section.get("Icon", "")

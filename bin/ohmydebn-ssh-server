@@ -2,11 +2,11 @@
 
 set -euo pipefail
 
-if ! dpkg -s "openssh-server" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "openssh-server"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "SSH Server" /usr/share/ohmydebn/bin/ohmydebn-ssh-server-install
 fi
 
-if dpkg -s "openssh-server" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "openssh-server"; then
   # openssh-server is a background systemd service, not an interactive
   # app - Debian's postinst already starts and enables it, so there's
   # nothing to "launch" the way GUI/CLI tools get launched elsewhere in

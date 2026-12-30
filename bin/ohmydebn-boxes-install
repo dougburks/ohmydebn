@@ -13,7 +13,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
   SKIP_PROMPT=true
 fi
 
-if ! dpkg -s "gnome-boxes" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "gnome-boxes"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Boxes virtualization support is not currently installed."

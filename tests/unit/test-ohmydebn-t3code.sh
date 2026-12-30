@@ -196,4 +196,39 @@ assert_eq "invalid settings.json: left untouched" "not json" "$(cat "$(SETTINGS_
 assert_eq "invalid settings.json: no temp files left behind" "settings.json themes" "$(ls "$T3CODE_HOME/userdata" | tr '\n' ' ' | sed 's/ $//')"
 teardown
 
+# --- remove: what the app left in the home goes too, and nothing else ---
+setup_remove() {
+  setup yes
+  sed "s#/usr/share/ohmydebn/bin#$MOCK_BIN#g" "$REPO_ROOT/bin/ohmydebn-t3code-remove" >"$MOCK_BIN/ohmydebn-t3code-remove"
+  APPS="$SCRATCH_HOME/.local/share/applications"
+  mkdir -p "$SCRATCH_HOME/.t3/bin" "$SCRATCH_HOME/.local/bin" "$APPS"
+  # The lines that matter from the files T3 Code 0.1.17 writes.
+  printf '%s\n' '#!/bin/sh' "# Written by T3 Code: runs the desktop app's bundled t3 CLI." \
+    "app='${1:-/usr/lib/ohmydebn-t3code}/t3code'" >"$SCRATCH_HOME/.t3/bin/t3"
+  ln -s "$SCRATCH_HOME/.t3/bin/t3" "$SCRATCH_HOME/.local/bin/t3"
+  printf '%s\n' '[Desktop Entry]' "Exec=${1:-/usr/lib/ohmydebn-t3code}/ohmydebn-t3code-launch %U" >"$APPS/com.t3tools.T3Code.desktop"
+}
+left() { [[ -e "$1" || -L "$1" ]] && echo yes || echo no; }
+
+setup_remove
+env -u XDG_DATA_HOME HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash "$MOCK_BIN/ohmydebn-t3code-remove" --skip-prompt </dev/null >/dev/null 2>&1
+assert_contains "remove: purges the package" "$(cat "$MOCK_CALLS")" "sudo /usr/bin/apt -y purge ohmydebn-t3code"
+assert_eq "remove: its t3 command goes" "no" "$(left "$SCRATCH_HOME/.local/bin/t3")"
+assert_eq "remove: its link handler goes" "no" "$(left "$APPS/com.t3tools.T3Code.desktop")"
+assert_eq "remove: ~/.t3 stays" "yes" "$(left "$SCRATCH_HOME/.t3/bin/t3")"
+teardown
+
+setup_remove "/home/someone/T3 Code"
+env -u XDG_DATA_HOME HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash "$MOCK_BIN/ohmydebn-t3code-remove" --skip-prompt </dev/null >/dev/null 2>&1
+assert_eq "remove: another copy's t3 command stays" "yes" "$(left "$SCRATCH_HOME/.local/bin/t3")"
+assert_eq "remove: another copy's link handler stays" "yes" "$(left "$APPS/com.t3tools.T3Code.desktop")"
+teardown
+
+setup_remove
+rm "$SCRATCH_HOME/.local/bin/t3"
+echo 'my own t3' >"$SCRATCH_HOME/.local/bin/t3"
+env -u XDG_DATA_HOME HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash "$MOCK_BIN/ohmydebn-t3code-remove" --skip-prompt </dev/null >/dev/null 2>&1
+assert_eq "remove: a t3 of the user's own stays" "my own t3" "$(cat "$SCRATCH_HOME/.local/bin/t3")"
+teardown
+
 test_summary

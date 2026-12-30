@@ -2,11 +2,11 @@
 
 set -euo pipefail
 
-if ! dpkg -s "distrobox" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "distrobox"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Distrobox" /usr/share/ohmydebn/bin/ohmydebn-distrobox-install
 fi
 
-if dpkg -s "distrobox" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "distrobox"; then
   # Distrobox has no GUI, so "launching" it means opening a terminal
   # already running --help - a starting point for whatever subcommand the
   # user actually needs - then dropping into an interactive shell in that

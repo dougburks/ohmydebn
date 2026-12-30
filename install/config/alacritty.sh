@@ -7,7 +7,7 @@ ALACRITTY_DESKTOP_SRC=/usr/share/applications/Alacritty.desktop
 ALACRITTY_DESKTOP=~/.local/share/applications/Alacritty.desktop
 ALACRITTY_DESKTOP_MARK=X-OhMyDebn=true
 
-if ! dpkg -s "alacritty" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "alacritty"; then
   # Without alacritty, OhMyDebn's copy of its entry would be a broken one.
   if grep -qx "$ALACRITTY_DESKTOP_MARK" "$ALACRITTY_DESKTOP" 2>/dev/null; then
     rm -f "$ALACRITTY_DESKTOP"

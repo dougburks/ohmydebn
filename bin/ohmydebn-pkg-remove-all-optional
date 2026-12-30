@@ -5,10 +5,12 @@ set -euo pipefail
 # Usage: ohmydebn-pkg-remove-all-optional [--skip-prompt] [--distro-apps-only] [--list]
 #   --distro-apps-only  remove only apps a base distro ships (DISTRO_APPS
 #                       below), never ones installed from the OhMyDebn menu
-#   --list              print the installed apps it would remove, change nothing
+#   --list              print what it would remove, change nothing: the
+#                       installed apps by name, and what apt takes with them.
+#                       Prints nothing when none is installed.
 #
-# The power-user profile (install/packaging/power-user.sh) is the only
-# caller. On a fresh `install.sh --power-user` nothing has been installed
+# Only the power-user profile runs this (install/packaging/power-user.sh, and
+# ohmydebn-power-user-install for its --list). On a fresh `install.sh --power-user` nothing has been installed
 # from the OhMyDebn menu yet, so the full removal only meets what the
 # distro shipped. Run later (ohmydebn-power-user-install, on an existing
 # install) the full removal also purged every AI tool, VPN, browser and
@@ -30,15 +32,19 @@ if [ "$SKIP_PROMPT" = false ] && [ "$LIST_ONLY" = false ]; then
   # every AI tool, VPN and browser installed from the menu).
   LIST_ARGS=(--list)
   [ "$DISTRO_ONLY" = true ] && LIST_ARGS+=(--distro-apps-only)
-  echo "Continuing will remove these optional packages:"
-  echo
-  /usr/share/ohmydebn/bin/ohmydebn-pkg-remove-all-optional "${LIST_ARGS[@]}" | sed 's/^/  /' || true
+  REMOVE=$(/usr/share/ohmydebn/bin/ohmydebn-pkg-remove-all-optional "${LIST_ARGS[@]}")
+  if [ -z "$REMOVE" ]; then
+    echo "None of the optional apps are installed, so there's nothing to remove."
+    exit 0
+  fi
+  echo "Continuing will remove these optional apps:"
+  echo "$REMOVE"
   echo
   echo "Press Enter to continue or Ctrl-C to cancel."
   read -r
 fi
 
-# dpkg -l (unlike dpkg -s) supports glob patterns like "firefox*", so it
+# dpkg -l (unlike ohmydebn-pkg-installed) supports glob patterns like "firefox*", so it
 # works for both exact package names and the wildcard entries below.
 # Output is captured into a variable rather than piped straight into
 # grep -q: packages with many matches (libreoffice's dozens of sub-packages
@@ -77,58 +83,120 @@ fi
 # Neither list has Podman, rclone or Virtual Machine Manager: the power-user
 # profile installs those right after this, and purging them first only
 # deleted their system config for nothing.
-DISTRO_APPS=(abiword brasero calligra deja-dup duplicity gnome-calculator gnome-chess gnome-games gnumeric
-  goldendict-ng hexchat hoichess "libreoffice*" pidgin remmina tcpdump thunderbird "transmission*" tshark
-  wireshark x11vnc)
-OHMYDEBN_APPS=(cliamp distrobox docker-cli docker.io emacs gnome-boxes localsend ohmydebn-opencode-cli uxplay velo
-  xournalpp)
+#
+# Each is "<package or pattern>|<name to show>". Packages that share a name
+# are one app, listed once.
+DISTRO_APPS=(
+  "abiword|AbiWord"
+  "brasero|Brasero"
+  "calligra|Calligra Suite"
+  "deja-dup|Déjà Dup Backups"
+  "duplicity|Duplicity"
+  "gnome-calculator|GNOME Calculator"
+  "gnome-chess|GNOME Chess"
+  "gnome-games|GNOME Games"
+  "gnumeric|Gnumeric"
+  "goldendict-ng|GoldenDict"
+  "hexchat|HexChat"
+  "hoichess|HoiChess"
+  "libreoffice*|LibreOffice"
+  "pidgin|Pidgin"
+  "remmina|Remmina"
+  "tcpdump|tcpdump"
+  "thunderbird|Thunderbird"
+  "transmission*|Transmission"
+  "tshark|TShark"
+  "wireshark|Wireshark"
+  "x11vnc|x11vnc"
+)
+OHMYDEBN_APPS=(
+  "cliamp|cliamp"
+  "distrobox|Distrobox"
+  "docker-cli|Docker"
+  "docker.io|Docker"
+  "emacs|Emacs"
+  "gnome-boxes|GNOME Boxes"
+  "localsend|LocalSend"
+  "ohmydebn-opencode-cli|OpenCode"
+  "uxplay|UxPlay"
+  "velo|Velo"
+  "xournalpp|Xournal++"
+)
 CANDIDATES=("${DISTRO_APPS[@]}")
 [ "$DISTRO_ONLY" = false ] && CANDIDATES+=("${OHMYDEBN_APPS[@]}")
 
 TO_PURGE=()
-for PACKAGE in "${CANDIDATES[@]}"; do
+NAMES=()
+for ENTRY in "${CANDIDATES[@]}"; do
+  IFS='|' read -r PACKAGE NAME <<<"$ENTRY"
   if pkg_glob_installed "$PACKAGE"; then
     TO_PURGE+=("$PACKAGE")
+    NAMES+=("$NAME")
   fi
 done
 
 if [ "$KALI" = false ] && pkg_glob_installed "firefox*"; then
   TO_PURGE+=("firefox*")
+  NAMES+=("Firefox")
 fi
 
 # Apps with their own dedicated ohmydebn-<name>-remove script for
-# repo/keyring/config cleanup beyond a plain apt purge, as "package
-# script-name" pairs. All of them only ever come from the OhMyDebn menu.
+# repo/keyring/config cleanup beyond a plain apt purge, as
+# "<package>|<script-name>|<name to show>". The AI tools' names are the ones
+# ohmydebn-ai-set-default shows. All of them only ever come from the
+# OhMyDebn menu.
 # Not brave-origin: it's the default browser (install/packaging/browser.sh),
 # not an optional app, so it stays for the same reason Chromium never
 # appeared here when it was the default - and the power-user flow, which
 # runs this first, would otherwise purge it only for its own
 # ohmydebn-brave-origin-install to put it straight back a moment later.
-DEDICATED=("antigravity antigravity" "brave-browser brave-browser" "chatgpt chatgpt"
-  "claude-code claude-code" "claude-desktop claude-desktop" "cloudflare-warp cloudflare-warp" "code code"
-  "google-chrome-stable google-chrome-stable" "helium-bin helium-bin" "powershell powershell"
-  "simplescreenrecorder simplescreenrecorder" "tailscale tailscale"
-  "ohmydebn-pi-coding-agent pi" "ohmydebn-codex-cli codex" "ohmydebn-t3code t3code"
-  "herdr herdr" "herdr-app herdr-app"
-  "ohmydebn-grok-build grok" "ohmydebn-oh-my-pi omp" "crush crush"
-  "opencode opencode-desktop")
+DEDICATED=(
+  "antigravity|antigravity|Antigravity"
+  "brave-browser|brave-browser|Brave Browser"
+  "chatgpt|chatgpt|ChatGPT"
+  "claude-code|claude-code|Claude Code"
+  "claude-desktop|claude-desktop|Claude Desktop"
+  "cloudflare-warp|cloudflare-warp|Cloudflare WARP"
+  "code|code|VS Code"
+  "google-chrome-stable|google-chrome-stable|Google Chrome"
+  "helium-bin|helium-bin|Helium"
+  "powershell|powershell|PowerShell"
+  "simplescreenrecorder|simplescreenrecorder|SimpleScreenRecorder"
+  "tailscale|tailscale|Tailscale"
+  "ohmydebn-pi-coding-agent|pi|Pi"
+  "ohmydebn-codex-cli|codex|Codex"
+  "ohmydebn-t3code|t3code|T3 Code"
+  "herdr|herdr|Herdr TUI"
+  "herdr-app|herdr-app|Herdr App"
+  "ohmydebn-grok-build|grok|Grok Build"
+  "ohmydebn-oh-my-pi|omp|Oh My Pi"
+  "crush|crush|Crush"
+  "opencode|opencode-desktop|OpenCode Desktop"
+)
 TO_REMOVE=()
 if [ "$DISTRO_ONLY" = false ]; then
-  for PAIR in "${DEDICATED[@]}"; do
-    read -r PACKAGE NAME <<<"$PAIR"
-    if dpkg -s "$PACKAGE" >/dev/null 2>&1; then
-      TO_REMOVE+=("$NAME")
+  for ENTRY in "${DEDICATED[@]}"; do
+    IFS='|' read -r PACKAGE SCRIPT NAME <<<"$ENTRY"
+    if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "$PACKAGE"; then
+      TO_REMOVE+=("$SCRIPT")
+      NAMES+=("$NAME")
     fi
   done
 fi
 
 if [ "$LIST_ONLY" = true ]; then
-  for PACKAGE in "${TO_PURGE[@]}"; do
-    echo "${PACKAGE%\*}"
-  done
-  for NAME in "${TO_REMOVE[@]}"; do
-    echo "$NAME"
-  done
+  [ ${#NAMES[@]} -gt 0 ] || exit 0
+  printf '%s\n' "${NAMES[@]}" | awk '!seen[$0]++ {print "  " $0}'
+  echo
+  echo "Packages that depend on them, or that only they needed, go too."
+  # The autoremove also takes packages that were already unneeded before
+  # this, which have nothing to do with these apps (Raspberry Pi OS's old
+  # kernel headers), so those are named. Only a simulation: no sudo.
+  mapfile -t UNNEEDED < <(LC_ALL=C apt-get -s autoremove 2>/dev/null | awk '$1 == "Remv" {print $2}')
+  if [ ${#UNNEEDED[@]} -gt 0 ]; then
+    echo "So do these, which nothing on your system needs any more:"
+    echo "${UNNEEDED[*]}" | fold -s -w 74 | sed 's/^/  /; s/ *$//'
+  fi
   exit 0
 fi
 
@@ -143,10 +211,14 @@ if [[ ${#TO_PURGE[@]} -gt 0 ]] && ! sudo /usr/bin/apt -y purge "${TO_PURGE[@]}";
   done
 fi
 
-sudo /usr/bin/apt -y autoremove
+# Only after removing something: with none of these apps installed, the
+# callers say nothing will be removed. (The scripts below run their own.)
+if [[ ${#TO_PURGE[@]} -gt 0 ]]; then
+  sudo /usr/bin/apt -y autoremove
+fi
 
-for NAME in "${TO_REMOVE[@]}"; do
+for SCRIPT in "${TO_REMOVE[@]}"; do
   # One that fails doesn't keep the rest from being removed.
-  "/usr/share/ohmydebn/bin/ohmydebn-${NAME}-remove" --skip-prompt ||
-    echo "ohmydebn: failed to remove '$NAME', skipping." >&2
+  "/usr/share/ohmydebn/bin/ohmydebn-${SCRIPT}-remove" --skip-prompt ||
+    echo "ohmydebn: failed to remove '$SCRIPT', skipping." >&2
 done

@@ -8,7 +8,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
 fi
 
 # Nothing to do when it's already installed.
-if ! dpkg -s "touchegg" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "touchegg"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Touchegg (touchpad gestures) is not currently installed."

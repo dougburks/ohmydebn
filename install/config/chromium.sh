@@ -31,7 +31,7 @@
 # and snapd's per-user directory setup are additive - each fills in
 # whatever's missing around existing content rather than overwriting it.
 # Verified manually on Ubuntu 24.04/26.04.
-if dpkg -s "chromium" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "chromium"; then
   CHROMIUM_PARENT=~/.config
 elif snap list chromium >/dev/null 2>&1; then
   CHROMIUM_PARENT=~/snap/chromium/common

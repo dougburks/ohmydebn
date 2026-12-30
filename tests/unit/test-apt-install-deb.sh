@@ -115,6 +115,7 @@ STUB
 mock_log "ohmydebn-vscode-telemetry-off $*"
 STUB
   ln -s "$MOCK_BIN/ohmydebn-vscode-telemetry-off" "$MOCK_DIR/root/usr/share/ohmydebn/bin/ohmydebn-vscode-telemetry-off"
+  stub_pkg_installed "$MOCK_DIR/root/usr/share/ohmydebn/bin"
   sed "s#/usr/share/ohmydebn#$MOCK_DIR/root/usr/share/ohmydebn#g" "$REPO_ROOT/bin/$2" >"$MOCK_DIR/installer"
 }
 
@@ -124,8 +125,17 @@ run_installer() {
 }
 
 # VS Code: the update API names the .deb and its checksum; curl answers it
-# with that JSON, and the download with the package itself.
+# with that JSON, and the download with the package itself. sudo also logs
+# what debconf-set-selections is given.
 setup_installer ok ohmydebn-code-install
+mock_bin sudo <<'STUB'
+#!/bin/bash
+if [ "$1" = debconf-set-selections ]; then
+  mock_log "sudo $*: $(cat)"
+  exit "${MOCK_DEBCONF_EXIT:-0}"
+fi
+mock_log "sudo $*"
+STUB
 mock_bin curl <<'STUB'
 #!/bin/bash
 mock_log "curl $*"
@@ -143,6 +153,18 @@ assert_contains "VS Code: downloads the .deb the API names" "$(cat "$MOCK_CALLS"
 assert_contains "VS Code: the published checksum is verified" "$OUTPUT" "Checksum verified."
 assert_contains "VS Code: then pins Microsoft's repo to code" "$(cat "$MOCK_CALLS")" "tee /etc/apt/preferences.d/code.pref"
 assert_contains "VS Code: turns its telemetry off" "$(cat "$MOCK_CALLS")" "ohmydebn-vscode-telemetry-off"
+# Its postinst asked whether to add Microsoft's repository, and after a No
+# apt never updated it.
+assert_contains "VS Code: its repository question is answered yes in advance" "$(cat "$MOCK_CALLS")" \
+  "sudo debconf-set-selections: code code/add-microsoft-repo boolean true"
+assert_eq "VS Code: ...before the package is installed" "yes" \
+  "$(awk '/debconf-set-selections/ {seen=1} /apt -y install/ {print seen ? "yes" : "no"}' "$MOCK_CALLS")"
+: >"$MOCK_CALLS"
+export MOCK_DEBCONF_EXIT=1
+run_installer
+unset MOCK_DEBCONF_EXIT
+assert_eq "VS Code: an answer that can't be stored doesn't stop the install" "0" "$STATUS"
+assert_contains "VS Code: ...it's still installed" "$(cat "$MOCK_CALLS")" "apt -y install"
 mock_cleanup
 
 setup_installer fail ohmydebn-code-install

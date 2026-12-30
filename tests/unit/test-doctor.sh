@@ -64,7 +64,12 @@ build_machine() {
   ln -s "$H/.config/ohmydebn/current/theme/config.jsonc" "$H/.config/fastfetch/config.jsonc"
   # The real -installed helpers, so the doctor checks the same lists the
   # installers use (they ask the mocked dpkg).
-  cp "$REPO_ROOT/bin/ohmydebn-uxplay-installed" "$REPO_ROOT/bin/ohmydebn-podman-installed" "$REPO_ROOT/bin/ohmydebn-apt-pins" "$REPO_ROOT/bin/ohmydebn-lock-screen-set" "$OMD/bin/"
+  stub_pkg_installed "$OMD/bin"
+  for w in uxplay podman; do
+    with_pkg_stub "$REPO_ROOT/bin/ohmydebn-$w-installed" >/dev/null
+    install -m 755 "$MOCK_DIR/with-pkg-stub-ohmydebn-$w-installed" "$OMD/bin/ohmydebn-$w-installed"
+  done
+  cp "$REPO_ROOT/bin/ohmydebn-apt-pins" "$REPO_ROOT/bin/ohmydebn-lock-screen-set" "$OMD/bin/"
 
   # System: a finished update, a third-party repo with its pin, the
   # firewall on, a VM with SPICE, UEFI with fwupd's signed binary, and the
@@ -134,6 +139,7 @@ EOF2
 case "$*" in
 *ohmydebn-neovim) echo "0.12.5-1" ;;
 *" alacritty") echo "${MOCK_ALACRITTY_VERSION:-0.15.1-1}" ;;
+*" code") [ -n "${MOCK_VSCODE_POLICY:-}" ] && printf installed ;;
 *) echo "4.8.0" ;;
 esac
 EOF2
@@ -169,6 +175,11 @@ EOF2
 EOF2
   mock_bin apt-cache <<'EOF2'
 #!/bin/bash
+if [ "$2" = code ]; then
+  printf 'code:\n  Installed: 1.0\n  Candidate: 1.0\n  Version table:\n *** 1.0 100\n%b' "${MOCK_VSCODE_POLICY:-}"
+  printf '        100 /var/lib/dpkg/status\n'
+  exit 0
+fi
 printf 'ohmydebn:\n  Installed: 4.8.0\n  Candidate: 4.8.0\n'
 EOF2
   mock_bin update-alternatives <<'EOF2'
@@ -796,6 +807,20 @@ PATH="$(mock_path)" bash "$MOCK_BIN/ohmydebn-doctor-pause" </dev/null >/dev/null
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "doctor-pause: runs the doctor" "$CALLS" "ohmydebn-doctor"
 assert_contains "doctor-pause: keeps the window open afterwards even when the doctor reports failures" "$CALLS" "ohmydebn-headline Press Enter to close this window"
+mock_cleanup
+
+# --- VS Code without a repository gets no updates: a note, not a failure ---
+build_machine yes
+run_doctor
+assert_not_contains "no VS Code: nothing said about it" "$OUTPUT" "Visual Studio Code"
+run_doctor 'MOCK_VSCODE_POLICY= '
+assert_contains "VS Code, no repository: noted" "$OUTPUT" "Visual Studio Code gets no updates"
+assert_contains "VS Code, no repository: says how to get them" "$OUTPUT" "ohmydebn-code-remove && ohmydebn-code-install"
+assert_eq "VS Code, no repository: not a failure (the user may have wanted it)" "0" "$EXIT_CODE"
+run_doctor 'MOCK_VSCODE_POLICY=        500 https://packages.microsoft.com/repos/code stable/main amd64 Packages\n'
+assert_not_contains "VS Code from Microsoft's repository: nothing said" "$OUTPUT" "Visual Studio Code"
+run_doctor 'MOCK_VSCODE_POLICY=        500 http://archive.raspberrypi.com/debian trixie/main arm64 Packages\n'
+assert_not_contains "VS Code from Raspberry Pi OS's own: nothing said" "$OUTPUT" "Visual Studio Code"
 mock_cleanup
 
 # --- ChatGPT's repo (added by its own .deb) is checked for its pin too ---

@@ -6,4 +6,13 @@
 # cinnamon-desktop-environment recommending LibreOffice) - without this
 # flag, apt's default Install-Recommends=true would silently reinstall it
 # right back in as part of resolving that package's upgrade.
-sudo /usr/bin/apt update && sudo /usr/bin/apt -y --no-install-recommends full-upgrade
+#
+# NEEDRESTART_SUSPEND: needrestart, which Debian's docker.io brings in, asks
+# after an upgrade which services to restart, and stops at a "Pending kernel
+# upgrade" message after a new kernel. In the update window, whose terminal
+# starts hidden, the update just looked hung. Suspended, it asks nothing and
+# keeps its check for the next apt run without this, which is the user's own.
+# (NEEDRESTART_MODE=l, list only, still stops at the kernel message; the
+# update has its own notice for that, finalization/reboot-notice.sh.) Every
+# apt run an update makes sets it; tests/consistency.sh checks.
+sudo /usr/bin/apt update && sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt -y --no-install-recommends full-upgrade

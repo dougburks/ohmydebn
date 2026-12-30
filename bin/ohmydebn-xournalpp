@@ -7,10 +7,10 @@
 
 set -euo pipefail
 
-if ! dpkg -s "xournalpp" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "xournalpp"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Xournal++" /usr/share/ohmydebn/bin/ohmydebn-xournalpp-install
 fi
 
-if dpkg -s "xournalpp" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "xournalpp"; then
   /usr/bin/xournalpp "$@"
 fi

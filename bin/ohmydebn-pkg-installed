@@ -1,0 +1,23 @@
+#!/bin/bash
+#
+# Exit 0 when a package is installed, non-zero otherwise.
+# Usage: ohmydebn-pkg-installed <package>
+#
+# Not `dpkg -s`: that also succeeds for a package that was removed without
+# being purged (`apt remove`, a software manager, or apt's autoremove),
+# because dpkg still knows its config files. An app removed that way looked
+# installed, so its menu entry did nothing and its installer wouldn't put it
+# back. Any other state counts as installed, as it does for dpkg -s: a
+# package waiting for a trigger works already.
+#
+# The -remove scripts keep `dpkg -s` on purpose: purging what's left of a
+# removed app, and its repository, is still theirs to do.
+
+[ $# -eq 1 ] || {
+  echo "Usage: ohmydebn-pkg-installed <package>" >&2
+  exit 2
+}
+
+# One line per architecture the package is installed for.
+STATUS=$(dpkg-query -W -f='${db:Status-Status}\n' "$1" 2>/dev/null) || exit 1
+grep -qvxE 'config-files|not-installed|' <<<"$STATUS"

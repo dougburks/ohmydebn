@@ -86,6 +86,7 @@ patched_script() {
   : >"$MOCK_DIR/kvm"
   [[ "${KVM_WRITABLE:-yes}" == no ]] && chmod a-w "$MOCK_DIR/kvm"
   sed -e "s#/usr/bin/cinnamon#$MOCK_BIN/cinnamon#g" -e "s#/dev/kvm#$MOCK_DIR/kvm#g" \
+    -e "s#/usr/share/ohmydebn/bin/ohmydebn-pkg-installed#$MOCK_BIN/ohmydebn-pkg-installed#g" \
     "$SCRIPT" >"$MOCK_DIR/virtmanager-install-patched.sh"
   echo "$MOCK_DIR/virtmanager-install-patched.sh"
 }

@@ -50,6 +50,7 @@ EOF
   mock_bin sudo <<'EOF'
 #!/bin/bash
 mock_log "sudo $*"
+[[ "$1" == "/usr/bin/env" ]] && shift 2 # env NEEDRESTART_SUSPEND=1
 if [[ "$1" == "/usr/bin/apt" ]]; then
   # Find "install" among the args (position varies with --no-install-recommends)
   args=("$@")
@@ -77,16 +78,28 @@ echo "=== ohmydebn-pkg-install-optional ==="
 mock_init
 setup_common_mocks
 echo "bash" >"$MOCK_DIR/installed.txt"
-PATH="$(mock_path)" bash "$SCRIPT" bash >/dev/null 2>&1
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" bash >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_not_contains "already-installed: no apt install call" "$CALLS" "install bash"
 assert_contains "already-installed: still apt-mark manual" "$CALLS" "apt-mark manual bash"
 mock_cleanup
 
+# Scenario 1b: installed and held (apt-mark hold) -> there's nothing to do;
+# asking apt to install it again fails when a newer version is out
+mock_init
+setup_common_mocks
+mock_bin dpkg-query <<'EOF'
+#!/bin/bash
+echo "bash hold ok installed"
+EOF
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" bash >/dev/null 2>&1
+assert_not_contains "held: no apt install call" "$(cat "$MOCK_CALLS")" "install bash"
+mock_cleanup
+
 # Scenario 2: not-installed + available -> batched install + apt-mark manual
 mock_init
 setup_common_mocks
-PATH="$(mock_path)" bash "$SCRIPT" htop ripgrep >/dev/null 2>&1
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" htop ripgrep >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "batch install: single call installs both packages" "$CALLS" "install htop ripgrep"
 assert_contains "batch install: both marked manual afterward" "$CALLS" "apt-mark manual htop ripgrep"
@@ -96,7 +109,7 @@ mock_cleanup
 mock_init
 setup_common_mocks
 echo "definitely-not-a-real-package-xyz" >"$MOCK_DIR/unavailable.txt"
-OUTPUT=$(PATH="$(mock_path)" bash "$SCRIPT" definitely-not-a-real-package-xyz htop 2>&1)
+OUTPUT=$(PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" definitely-not-a-real-package-xyz htop 2>&1)
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "unavailable: warns and skips" "$OUTPUT" "not available on this system"
 assert_not_contains "unavailable: never passed to apt install" "$CALLS" "definitely-not-a-real-package-xyz"
@@ -107,7 +120,7 @@ mock_cleanup
 mock_init
 setup_common_mocks
 touch "$MOCK_DIR/batch-fail"
-PATH="$(mock_path)" bash "$SCRIPT" htop ripgrep fzf >/dev/null 2>&1
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" htop ripgrep fzf >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "batch failure: attempted as one batch first" "$CALLS" "install htop ripgrep fzf"
 assert_contains "batch failure: falls back to htop alone" "$CALLS" "install htop
@@ -123,7 +136,7 @@ mock_cleanup
 mock_init
 setup_common_mocks
 echo "libglib2.0-bin" >"$MOCK_DIR/installed.txt"
-PATH="$(mock_path)" bash "$SCRIPT" libglib2.0-bin >/dev/null 2>&1
+PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" libglib2.0-bin >/dev/null 2>&1
 CALLS=$(cat "$MOCK_CALLS")
 assert_not_contains "dotted name: already-installed, no install call" "$CALLS" "install libglib2.0-bin"
 assert_contains "dotted name: correctly marked manual" "$CALLS" "apt-mark manual libglib2.0-bin"
@@ -138,6 +151,7 @@ setup_conflict_mocks() {
   mock_bin sudo <<'EOF'
 #!/bin/bash
 mock_log "sudo $*"
+[[ "$1" == "/usr/bin/env" ]] && shift 2 # env NEEDRESTART_SUSPEND=1
 if [[ "$1" == "/usr/bin/apt" ]]; then
   [[ " $* " == *" libgtk-4-dev "* && " $* " != *" libxkbcommon-dev=1.13.1-1~bpo13+1 "* ]] && {
     echo "Unsatisfied dependencies:"
@@ -158,7 +172,7 @@ EOF
 
 mock_init
 setup_conflict_mocks
-OUTPUT=$(MOCK_MADISON="1.13.1-1~bpo13+1 1.7.0-2" PATH="$(mock_path)" bash "$SCRIPT" libgtk-4-dev htop 2>&1)
+OUTPUT=$(MOCK_MADISON="1.13.1-1~bpo13+1 1.7.0-2" PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" libgtk-4-dev htop 2>&1)
 CALLS=$(cat "$MOCK_CALLS")
 assert_contains "backports library: asks for the -dev at the library's version" "$CALLS" \
   "install libgtk-4-dev libxkbcommon-dev=1.13.1-1~bpo13+1"
@@ -173,10 +187,10 @@ mock_cleanup
 # then it's skipped as before, rather than retried for nothing.
 mock_init
 setup_conflict_mocks
-OUTPUT=$(MOCK_MADISON="1.7.0-2" PATH="$(mock_path)" bash "$SCRIPT" libgtk-4-dev htop 2>&1)
+OUTPUT=$(MOCK_MADISON="1.7.0-2" PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" libgtk-4-dev htop 2>&1)
 CALLS=$(cat "$MOCK_CALLS")
 assert_not_contains "no matching version: nothing pinned" "$CALLS" "libxkbcommon-dev="
-assert_eq "no matching version: tried once on its own" "1" "$(grep -cx "sudo /usr/bin/apt -y --no-install-recommends install libgtk-4-dev" "$MOCK_CALLS")"
+assert_eq "no matching version: tried once on its own" "1" "$(grep -cx "sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt -y --no-install-recommends install libgtk-4-dev" "$MOCK_CALLS")"
 assert_contains "no matching version: reported as failed" "$OUTPUT" "failed to install 'libgtk-4-dev'"
 assert_contains "no matching version: the rest still installs" "$CALLS" "apt-mark manual htop"
 mock_cleanup

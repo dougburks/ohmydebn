@@ -7,7 +7,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
   SKIP_PROMPT=true
 fi
 
-if ! dpkg -s "calligra" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "calligra"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Calligra Suite is not currently installed."

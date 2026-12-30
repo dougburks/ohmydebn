@@ -3,11 +3,11 @@
 set -euo pipefail
 
 # If not installed, then offer to install it
-if ! dpkg -s "google-chrome-stable" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "google-chrome-stable"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Google Chrome" /usr/share/ohmydebn/bin/ohmydebn-google-chrome-stable-install
 fi
 
 # If installed, run it
-if dpkg -s "google-chrome-stable" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "google-chrome-stable"; then
   /usr/bin/google-chrome-stable
 fi

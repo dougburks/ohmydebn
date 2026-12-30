@@ -36,7 +36,7 @@ EOF
 #!/bin/bash
 mock_log "ohmydebn-podman-subids-ensure $*"
 EOF
-  cp "$INSTALLED" "$MOCK_BIN/ohmydebn-podman-installed"
+  cp "$(with_pkg_stub "$INSTALLED")" "$MOCK_BIN/ohmydebn-podman-installed"
   sed -e "s#/usr/share/ohmydebn/bin/#$MOCK_BIN/#g" "$INSTALL" >"$MOCK_DIR/install-patched.sh"
 }
 

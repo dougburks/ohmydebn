@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# Unit tests for install/config/nvim.sh: setting up each user's Neovim from
+# Unit tests for install/config/nvim.sh and install/finalization/nvim-plugins.sh:
+# setting up each user's Neovim from
 # the ohmydebn-neovim-plugins package. A new user gets the package's config and
 # plugins; an existing one (the old LazyVim v14 setup with its pins) is
 # migrated once; and whenever the package ships a new tested plugin set,
@@ -18,7 +19,7 @@ set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-echo "=== install/config/nvim.sh ==="
+echo "=== install/config/nvim.sh, install/finalization/nvim-plugins.sh ==="
 
 # make_repo <dir> <content>: a one-commit git repo; prints the commit.
 make_repo() {
@@ -70,8 +71,11 @@ EOF2
   CFG="$SCRATCH_HOME/.config/nvim"
   DATA="$SCRATCH_HOME/.local/share/nvim"
   STATE="$SCRATCH_HOME/.local/state/ohmydebn-config"
-  sed "s#/usr/lib/ohmydebn-neovim-plugins#$SEED#g; s#/usr/share/ohmydebn/bin#$MOCK_BIN#g; s#/usr/share/ohmydebn/config#$REPO_ROOT/config#g" \
-    "$REPO_ROOT/install/config/nvim.sh" >"$MOCK_DIR/nvim-patched.sh"
+  local step
+  for step in config/nvim finalization/nvim-plugins; do
+    sed "s#/usr/lib/ohmydebn-neovim-plugins#$SEED#g; s#/usr/share/ohmydebn/bin#$MOCK_BIN#g; s#/usr/share/ohmydebn/config#$REPO_ROOT/config#g" \
+      "$REPO_ROOT/install/$step.sh" >"$MOCK_DIR/${step##*/}-patched.sh"
+  done
 }
 
 teardown() {
@@ -83,8 +87,8 @@ teardown() {
 # install/config/all.sh), so an unguarded failing command would end the
 # install: "run finished" in the output shows it didn't.
 run() {
-  HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash -c 'set -e; source "$1"; echo "run finished"' _ "$MOCK_DIR/nvim-patched.sh" </dev/null >"$MOCK_DIR/out" 2>&1
-  assert_contains "the install carries on past nvim.sh" "$(cat "$MOCK_DIR/out")" "run finished"
+  HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash -c 'set -e; source "$1"; source "$2"; echo "run finished"' _ "$MOCK_DIR/nvim-patched.sh" "$MOCK_DIR/nvim-plugins-patched.sh" </dev/null >"$MOCK_DIR/out" 2>&1
+  assert_contains "the install carries on past both steps" "$(cat "$MOCK_DIR/out")" "run finished"
 }
 
 head_of() { git -C "$1" rev-parse HEAD 2>/dev/null; }
@@ -100,7 +104,7 @@ teardown
 
 # --- sourced like the real install: the rest of the install still runs ---
 setup no
-printf 'source %s\necho after\n' "$MOCK_DIR/nvim-patched.sh" >"$MOCK_DIR/outer.sh"
+printf 'source %s\nsource %s\necho after\n' "$MOCK_DIR/nvim-patched.sh" "$MOCK_DIR/nvim-plugins-patched.sh" >"$MOCK_DIR/outer.sh"
 assert_eq "not installed: sourcing it doesn't end the install" "after" \
   "$(HOME="$SCRATCH_HOME" PATH="$(mock_path)" bash "$MOCK_DIR/outer.sh" </dev/null 2>/dev/null)"
 teardown
@@ -204,6 +208,63 @@ assert_eq "new set: the user's own plugin still untouched" "$MINE" "$(head_of "$
 assert_eq "new set: the migration isn't repeated" "1" "$(compgen -G "$CFG/lua/plugins/core.lua.disabled-*" | wc -l)"
 teardown
 
+# --- a copy that stops halfway (a full disk) is never taken for done ---
+# cp copies git's records and stops before the plugin's files, or a tool's
+# receipt before the tool. The old copy has to stay in use, and the next
+# update has to finish the job.
+setup yes
+run
+make_seed "$SEED" 2
+sleep 1
+mock_bin cp <<'EOF2'
+#!/bin/bash
+src="${@: -2:1}" dest="${@: -1}"
+case "$src" in
+*/data/lazy/alpha) /bin/mkdir -p "$dest"; /bin/cp -a "$src/.git" "$dest/"; exit 1 ;;
+*/data/mason/packages/stylua) /bin/mkdir -p "$dest"; /bin/cp -a "$src/mason-receipt.json" "$dest/"; exit 1 ;;
+esac
+exec /bin/cp "$@"
+EOF2
+echo '{"name": "stylua", "version": "0"}' >"$DATA/mason/packages/stylua/mason-receipt.json"
+run
+assert_contains "copy stopped halfway: said so" "$(cat "$MOCK_DIR/out")" "will try again"
+assert_contains "copy stopped halfway: the old plugin is still there, whole" "$(cat "$DATA/lazy/alpha/plugin.lua" 2>&1)" "alpha 1"
+assert_eq "copy stopped halfway: the old tool is still there" "0" "$(jq -r .version "$DATA/mason/packages/stylua/mason-receipt.json" 2>&1)"
+assert_eq "copy stopped halfway: nothing half-copied left behind" "no" "$(exists "$DATA/ohmydebn-new")"
+rm "$MOCK_BIN/cp"
+sleep 1
+run
+assert_contains "next update: the new plugin is there, whole" "$(cat "$DATA/lazy/alpha/plugin.lua" 2>&1)" "alpha 2"
+assert_eq "next update: the new tool is there" "$(jq -r .version "$SEED/data/mason/packages/stylua/mason-receipt.json")" "$(jq -r .version "$DATA/mason/packages/stylua/mason-receipt.json")"
+teardown
+
+# --- an update that brings the new set: refreshed in that same update ---
+# The real step lists, in their real order, with every other step a stand-in
+# and the package upgraded where an update upgrades it, in updates.sh. The
+# refresh used to be part of config/nvim.sh, before the upgrade, so 4.22.0's
+# Neovim 0.13 came with 0.12's plugins until the next update.
+setup yes
+run
+mkdir -p "$MOCK_DIR/install/config" "$MOCK_DIR/install/finalization"
+for phase in config finalization; do
+  cp "$REPO_ROOT/install/$phase/all.sh" "$MOCK_DIR/install/$phase/"
+  grep -oE "$phase/[A-Za-z0-9._-]+\.sh" "$REPO_ROOT/install/$phase/all.sh" | while read -r step; do
+    : >"$MOCK_DIR/install/$step"
+  done
+done
+cp "$MOCK_DIR/nvim-patched.sh" "$MOCK_DIR/install/config/nvim.sh"
+[[ -e "$MOCK_DIR/install/finalization/nvim-plugins.sh" ]] &&
+  cp "$MOCK_DIR/nvim-plugins-patched.sh" "$MOCK_DIR/install/finalization/nvim-plugins.sh"
+make_seed "$MOCK_DIR/seed-new" 2
+printf 'rm -rf "%s"\nmv "%s" "%s"\n' "$SEED" "$MOCK_DIR/seed-new" "$SEED" >"$MOCK_DIR/install/finalization/updates.sh"
+HOME="$SCRATCH_HOME" PATH="$(mock_path)" OHMYDEBN_INSTALL="$MOCK_DIR/install" \
+  bash -c 'set -e; source "$OHMYDEBN_INSTALL/config/all.sh"; source "$OHMYDEBN_INSTALL/finalization/all.sh"' </dev/null >"$MOCK_DIR/out" 2>&1
+assert_eq "one update: the package was upgraded partway" "lua parser 2" "$(cat "$SEED/data/site/parser/lua.so")"
+assert_eq "one update: the user has the new plugins" "$(head_of "$SEED/data/lazy/alpha")" "$(head_of "$DATA/lazy/alpha")"
+assert_eq "one update: the user has the new parsers" "lua parser 2" "$(cat "$DATA/site/parser/lua.so")"
+assert_eq "one update: marked done for the new set" "$(sha256sum "$SEED/config/lazy-lock.json" | cut -d' ' -f1)" "$(cat "$STATE/nvim-plugins-seeded")"
+teardown
+
 # --- a config of the user's own with no lua/config: the install carries on ---
 setup yes
 mkdir -p "$CFG"
@@ -226,11 +287,11 @@ teardown
 
 # --- a theme.lua of the user's own stays, and a deleted setting stays deleted ---
 # The theme link used to replace a regular theme.lua on every run, and the
-# five settings files below were copied back whenever they were missing.
+# settings files below were copied back whenever they were missing.
 SETTINGS=(lazyvim.json lua/plugins/snacks-animated-scrolling-off.lua lua/plugins/snacks-dashboard-statusline.lua
-  lua/plugins/all-themes.lua lua/plugins/omarchy-theme-hotreload.lua)
+  lua/plugins/all-themes.lua lua/plugins/omarchy-theme-hotreload.lua lua/plugins/pixel-selection.lua)
 SETTINGS_MARKERS=(nvim-lazyvim-json-20261027 nvim-scrolling-off-20261027 nvim-dashboard-statusline-20261027
-  nvim-all-themes-20261027 nvim-theme-hotreload-20261027)
+  nvim-all-themes-20261027 nvim-theme-hotreload-20261027 nvim-pixel-selection-20261229)
 setup yes
 run
 for f in "${SETTINGS[@]}"; do
@@ -275,5 +336,33 @@ run
 assert_contains "core.lua made since: kept" "$(cat "$CFG/lua/plugins/core.lua" 2>/dev/null)" "-- mine"
 assert_contains "core.lua made since: the old copy isn't replaced" "$(cat "$CFG/lua/plugins/core.lua.disabled")" "-- old"
 teardown
+
+# --- pixel-selection.lua: text selected in the default theme can be read ---
+# With a stand-in for the pixel colorscheme that does what it does (a gray
+# background on Visual, no text color). Only where there's a Neovim to run it.
+if command -v nvim >/dev/null 2>&1; then
+  SCRATCH=$(mktemp -d)
+  mkdir -p "$SCRATCH/colors"
+  for c in pixel other; do
+    printf 'highlight clear\nlet g:colors_name = "%s"\nhighlight Visual ctermbg=8\n' "$c" >"$SCRATCH/colors/$c.vim"
+  done
+  # selection <file to load first, or none> <colorschemes to apply...>:
+  # Visual's text color at the end.
+  selection() {
+    local load=() c
+    [[ "$1" != none ]] && load=(-c "luafile $1")
+    shift
+    for c in "$@"; do load+=(-c "colorscheme $c"); done
+    HOME="$SCRATCH" XDG_CONFIG_HOME="$SCRATCH" XDG_DATA_HOME="$SCRATCH" XDG_STATE_HOME="$SCRATCH" \
+      timeout 20 nvim --clean --headless -i NONE --cmd "set rtp+=$SCRATCH" "${load[@]}" \
+      -c 'lua io.write(tostring(vim.api.nvim_get_hl(0, { name = "Visual" }).ctermfg))' -c 'qa!' </dev/null 2>/dev/null
+  }
+  FIX="$REPO_ROOT/config/nvim/lua/plugins/pixel-selection.lua"
+  assert_eq "pixel alone: selected text is black (what the fix is for)" "0" "$(selection none pixel)"
+  assert_eq "pixel: selected text is white" "7" "$(selection "$FIX" pixel)"
+  assert_eq "pixel applied again after another theme: still white" "7" "$(selection "$FIX" pixel other pixel)"
+  assert_eq "another colorscheme: left as it is" "0" "$(selection "$FIX" pixel other)"
+  rm -rf "$SCRATCH"
+fi
 
 test_summary

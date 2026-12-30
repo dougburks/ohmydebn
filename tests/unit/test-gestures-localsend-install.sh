@@ -35,7 +35,7 @@ for case in "gestures:touchegg:touchegg libpugixml1v5" "localsend:localsend:loca
   SCRIPT="$REPO_ROOT/bin/ohmydebn-$name-install"
 
   setup
-  OUT=$(MOCK_INSTALLED="" PATH="$(mock_path)" bash "$SCRIPT" <<<"" 2>&1)
+  OUT=$(MOCK_INSTALLED="" PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" <<<"" 2>&1)
   STATUS=$?
   CALLS=$(cat "$MOCK_CALLS")
   assert_eq "$name, not installed: succeeds" "0" "$STATUS"
@@ -45,7 +45,7 @@ for case in "gestures:touchegg:touchegg libpugixml1v5" "localsend:localsend:loca
   mock_cleanup
 
   setup
-  OUT=$(MOCK_INSTALLED="$package" PATH="$(mock_path)" bash "$SCRIPT" </dev/null 2>&1)
+  OUT=$(MOCK_INSTALLED="$package" PATH="$(mock_path)" bash "$(with_pkg_stub "$SCRIPT")" </dev/null 2>&1)
   STATUS=$?
   assert_eq "$name, installed: succeeds" "0" "$STATUS"
   assert_eq "$name, installed: nothing run" "" "$(cat "$MOCK_CALLS")"

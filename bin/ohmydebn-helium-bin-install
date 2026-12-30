@@ -7,7 +7,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
   SKIP_PROMPT=true
 fi
 
-if ! dpkg -s "helium-bin" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "helium-bin"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Helium browser is not currently installed."

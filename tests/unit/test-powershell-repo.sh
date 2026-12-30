@@ -45,6 +45,7 @@ EOF2
   cp "$REPO_ROOT/tests/lib/microsoft-signing-key.asc" "$MOCK_DIR/microsoft.asc"
   cp "$REPO_ROOT/tests/lib/anthropic-signing-key.asc" "$MOCK_DIR/anthropic.asc"
   cp "$REPO_ROOT/bin/ohmydebn-pgp-fingerprint" "$BIN/"
+  stub_pkg_installed "$BIN"
   printf '#!/bin/bash\necho "== $*"\n' >"$BIN/ohmydebn-headline"
   chmod +x "$BIN/ohmydebn-headline"
   for script in ohmydebn-powershell-repo ohmydebn-powershell-install ohmydebn-powershell-remove; do

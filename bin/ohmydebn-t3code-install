@@ -7,7 +7,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
   SKIP_PROMPT=true
 fi
 
-if ! dpkg -s "ohmydebn-t3code" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-t3code"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "T3 Code is not currently installed."

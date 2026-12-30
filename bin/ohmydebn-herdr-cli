@@ -8,7 +8,7 @@ set -euo pipefail
 # alias, the `a` alias and the drop-down console need - installing it
 # first if it isn't there yet.
 
-if ! dpkg -s "herdr" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "herdr"; then
   /usr/share/ohmydebn/bin/ohmydebn-herdr-install
 fi
 

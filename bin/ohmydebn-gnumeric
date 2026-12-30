@@ -2,10 +2,10 @@
 
 set -euo pipefail
 
-if ! dpkg -s "gnumeric" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "gnumeric"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Gnumeric" /usr/share/ohmydebn/bin/ohmydebn-gnumeric-install
 fi
 
-if dpkg -s "gnumeric" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "gnumeric"; then
   /usr/bin/gnumeric
 fi

@@ -6,10 +6,10 @@ set -euo pipefail
 # so the installer's window opens to say why, even when it's installed,
 # rather than an app that only says "Unable to connect".
 SYSTEMD_DIR=/run/systemd/system
-if [ ! -d "$SYSTEMD_DIR" ] || ! dpkg -s "cloudflare-warp" >/dev/null 2>&1; then
+if [ ! -d "$SYSTEMD_DIR" ] || ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "cloudflare-warp"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Cloudflare WARP" /usr/share/ohmydebn/bin/ohmydebn-cloudflare-warp-install
 fi
 
-if [ -d "$SYSTEMD_DIR" ] && dpkg -s "cloudflare-warp" >/dev/null 2>&1; then
+if [ -d "$SYSTEMD_DIR" ] && /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "cloudflare-warp"; then
   /bin/warp-taskbar
 fi

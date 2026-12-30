@@ -72,6 +72,7 @@ EOF2
     mv "$ROOT/usr/share/ohmydebn/bin-$script" "$ROOT/usr/share/ohmydebn/bin/$script"; chmod +x "$ROOT/usr/share/ohmydebn/bin/$script"
   done
   BIN="$ROOT/usr/share/ohmydebn/bin"
+  stub_pkg_installed "$BIN"
   # The remove hands the default browser on; only logged here (it's tested
   # in test-default-browser.sh).
   printf '#!/bin/bash\necho "ohmydebn-browser-set-default $*" >>"$MOCK_CALLS"\n' >"$BIN/ohmydebn-browser-set-default"

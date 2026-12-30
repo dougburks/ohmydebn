@@ -36,7 +36,7 @@ else
   /usr/share/ohmydebn/bin/ohmydebn-browser-set-default --repair || true
   # The repository is shared with the other Brave variant - only take it
   # away when that one isn't installed either.
-  if ! dpkg -s "brave-browser" >/dev/null 2>&1; then
+  if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "brave-browser"; then
     /usr/share/ohmydebn/bin/ohmydebn-brave-repo remove
   fi
   sudo /usr/bin/apt update

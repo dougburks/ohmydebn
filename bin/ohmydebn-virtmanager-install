@@ -13,7 +13,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
   SKIP_PROMPT=true
 fi
 
-if ! dpkg -s "virt-manager" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "virt-manager"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Virtual Machine Manager is not currently installed."

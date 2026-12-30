@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "claude-code" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "claude-code"; then
   /usr/share/ohmydebn/bin/ohmydebn-show-logo
   # A failed install would otherwise end the script here (set -e) and close
   # the terminal before its error could be read.
@@ -19,7 +19,7 @@ if ! dpkg -s "claude-code" >/dev/null 2>&1; then
   fi
   /usr/share/ohmydebn/bin/ohmydebn-show-done
 fi
-if dpkg -s "claude-code" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "claude-code"; then
   mkdir -p ~/claude-sessions && cd "$(mktemp -d ~/claude-sessions/session-XXXXXX)"
   # A starting prompt (from ohmydebn-ai: the AI button's Make a theme,
   # Make an app and Fix my desktop) opens the session with it as the

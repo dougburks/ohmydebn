@@ -14,7 +14,7 @@ fi
 /usr/share/ohmydebn/bin/ohmydebn-require-systemd "${SKIP_FLAG[@]}" "Tailscale" tailscale \
   /usr/share/ohmydebn/bin/ohmydebn-tailscale-remove || exit 1
 
-if ! dpkg -s "tailscale" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "tailscale"; then
   if [ "$SKIP_PROMPT" = false ]; then
     echo
     echo "Tailscale is not currently installed."

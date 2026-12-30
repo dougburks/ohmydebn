@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "brave-browser" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "brave-browser"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Brave Browser" /usr/share/ohmydebn/bin/ohmydebn-brave-browser-install
 fi
 
@@ -11,6 +11,6 @@ fi
 # Quick once done: it only checks its markers.
 /usr/share/ohmydebn/bin/ohmydebn-brave-analytics-off || true
 
-if dpkg -s "brave-browser" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "brave-browser"; then
   /usr/bin/brave-browser
 fi

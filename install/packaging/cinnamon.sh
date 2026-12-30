@@ -4,7 +4,7 @@ if [ ! -f ~/.local/state/ohmydebn ]; then
 
   # Most users are running a normal Debian 13 Cinnamon desktop and are running this script via gnome-terminal
   # In that case, let's change some terminal settings to make the output of this script look nicer
-  if dpkg -s "gnome-terminal" >/dev/null 2>&1; then
+  if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "gnome-terminal"; then
     PROFILE=$(gsettings get org.gnome.Terminal.ProfilesList default | tr -d "'")
     if [ -n "$PROFILE" ]; then
       gsettings set org.gnome.Terminal.Legacy.Profile:/org/gnome/terminal/legacy/profiles:/:$PROFILE/ foreground-color "'#D3D7CF'"

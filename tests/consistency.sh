@@ -93,22 +93,17 @@ SKIP_PROMPT_NAMES+=("${LOOP_NAMES[@]}")
 if grep -q 'ohmydebn-pkg-remove-all-optional --skip-prompt' "$POWER_USER_SH"; then
   SKIP_PROMPT_NAMES+=("ohmydebn-pkg-remove-all-optional")
 fi
-# ohmydebn-pkg-remove-all-optional's own second `for PACKAGE in` loop (the
-# first is the plain apt-purge glob list) re-invokes each app's dedicated
-# ohmydebn-<package>-remove script with --skip-prompt, since the user
-# already confirmed once at this script's own top-level prompt.
-mapfile -t REMOVE_ALL_PACKAGES < <(awk '/^for PACKAGE in/{n++} n==2{print; if (/; do$/) exit}' "$REMOVE_ALL_SH" |
-  sed '1s/^for PACKAGE in //; s/; do$//; s/\\$//' | tr -s ' \t' '\n' | grep -v '^\s*$')
-for pkg in "${REMOVE_ALL_PACKAGES[@]}"; do
-  SKIP_PROMPT_NAMES+=("ohmydebn-${pkg}-remove")
+# ohmydebn-pkg-remove-all-optional runs each app's own remove script with
+# --skip-prompt, since the user already confirmed once at its own prompt.
+# Finding none (or no packages) means its lists changed form and the
+# extraction no longer reads them, which once went unnoticed.
+mapfile -t REMOVE_ALL_SCRIPTS < <(extract_removal_scripts)
+for script in "${REMOVE_ALL_SCRIPTS[@]}"; do
+  SKIP_PROMPT_NAMES+=("ohmydebn-${script}-remove")
 done
-# Pi sits just outside that loop (its dpkg package name,
-# ohmydebn-pi-coding-agent, isn't the same string as its remove script's
-# ohmydebn-pi-remove, unlike every other entry the loop above handles) -
-# same explicit-grep exception already used above for
-# ohmydebn-pkg-remove-all-optional's own --skip-prompt invocation.
-if grep -q 'ohmydebn-pi-remove --skip-prompt' "$REMOVE_ALL_SH"; then
-  SKIP_PROMPT_NAMES+=("ohmydebn-pi-remove")
+if [[ ${#REMOVE_ALL_SCRIPTS[@]} -eq 0 || -z "$(extract_removal_packages)" ]]; then
+  echo "  FAIL - couldn't read the app lists in bin/ohmydebn-pkg-remove-all-optional (see tests/lib/extract-packages.sh)"
+  FAIL=$((FAIL + 1))
 fi
 CHECKED=0
 for name in "${SKIP_PROMPT_NAMES[@]}"; do
@@ -235,7 +230,7 @@ mapfile -t ALL_KNOWN_PKGS < <( (extract_dependencies_sh_packages
   extract_fpm_hard_depends) | sort -u)
 CHECKED=0
 for f in "$REPO_ROOT"/install/config/*.sh; do
-  name=$(grep -m1 -oP '(?<=dpkg -s ")[^"]+' "$f" || true)
+  name=$(grep -m1 -oP '(?<=ohmydebn-pkg-installed ")[^"]+' "$f" || true)
   [[ -z "$name" ]] && continue
   CHECKED=$((CHECKED + 1))
   # A config script for an optional package (chromium.sh, now that Brave
@@ -247,11 +242,31 @@ for f in "$REPO_ROOT"/install/config/*.sh; do
   # reporting a name that's there as missing.
   if ! grep -qxF "$name" <<<"$(printf '%s\n' "${ALL_KNOWN_PKGS[@]}")" &&
     [[ ! -x "$REPO_ROOT/bin/ohmydebn-$name-install" ]]; then
-    echo "  FAIL - $(basename "$f") guards on \`dpkg -s \"$name\"\`, but '$name' isn't in dependencies.sh, power-user.sh, or build-package-ohmydebn.sh, and has no bin/ohmydebn-$name-install"
+    echo "  FAIL - $(basename "$f") guards on \"$name\", but '$name' isn't in dependencies.sh, power-user.sh, or build-package-ohmydebn.sh, and has no bin/ohmydebn-$name-install"
     FAIL=$((FAIL + 1))
   fi
 done
 echo "  checked $CHECKED guarded config files"
+
+# -- scripts ask ohmydebn-pkg-installed whether a package is installed --
+# `dpkg -s` also succeeds for a package removed without being purged, so an
+# app removed with `apt remove` could never be installed from the menu again.
+# The exceptions: the -remove scripts (purging what's left of a removed app
+# is their job, as is Microsoft's setup package for PowerShell), and the
+# checks for the ohmydebn package itself, which can run without the helper
+# (install.sh asks dpkg-query as well, since the package's autostart file
+# outlives `apt remove`; the others are part of the package).
+
+echo
+echo "-- installed packages are checked with ohmydebn-pkg-installed --"
+while IFS=: read -r f line code; do
+  [[ "$code" =~ ^[[:space:]]*# ]] && continue
+  [[ "$f" == bin/ohmydebn-*-remove ]] && continue
+  [[ "$code" == *"dpkg -s packages-microsoft-prod"* || "$code" == *'dpkg -s "ohmydebn"'* ]] && continue
+  echo "  FAIL - $f:$line uses dpkg -s; use ohmydebn-pkg-installed"
+  FAIL=$((FAIL + 1))
+done < <(cd "$REPO_ROOT" && grep -rnI 'dpkg -s ' bin install install.sh ohmydebn.sh)
+echo "  checked $(grep -rlI 'ohmydebn-pkg-installed' "$REPO_ROOT/bin" "$REPO_ROOT/install" | wc -l) scripts that ask it"
 
 # -- check 8: every ohmydebn-menu case arm can actually match its own menu --
 #
@@ -1484,6 +1499,27 @@ if [ "$(tail -n1 "$REPO_ROOT/bin/ohmydebn-menu")" = "show_main_menu" ]; then
   echo "  ohmydebn-menu's last line is show_main_menu"
 else
   echo "  FAIL - ohmydebn-menu's last line isn't a bare show_main_menu"
+  FAIL=$((FAIL + 1))
+fi
+
+echo "-- an update's apt runs suspend needrestart --"
+# needrestart (from Debian's docker.io) stopped updates at a question no one
+# could see in the update window: see bin/ohmydebn-update-system-pkgs. Apt
+# commands that unpack nothing (update, remove, apt-mark) don't trigger it.
+CHECKED=0
+while IFS= read -r HIT; do
+  CHECKED=$((CHECKED + 1))
+  if [[ "$HIT" != *"sudo /usr/bin/env NEEDRESTART_SUSPEND=1 /usr/bin/apt "* ]]; then
+    echo "  FAIL - apt run in an update without NEEDRESTART_SUSPEND=1: $HIT"
+    FAIL=$((FAIL + 1))
+  fi
+done < <(cd "$REPO_ROOT" && grep -rnE 'sudo.*/usr/bin/apt(-get)? .*(install|upgrade)\b' install.sh ohmydebn.sh install \
+  bin/ohmydebn-update bin/ohmydebn-update-system-pkgs bin/ohmydebn-pkg-install-optional \
+  bin/ohmydebn-opencode-migrate bin/ohmydebn-opencode-install |
+  grep -vE ':[0-9]+:[[:space:]]*#')
+echo "  checked $CHECKED apt runs"
+if [[ $CHECKED -eq 0 ]]; then
+  echo "  FAIL - found none, so this check no longer reads them"
   FAIL=$((FAIL + 1))
 fi
 

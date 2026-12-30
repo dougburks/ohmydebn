@@ -12,7 +12,7 @@ if [ "${1:-}" = "--skip-prompt" ]; then
   SKIP_PROMPT=true
 fi
 
-if ! dpkg -s "opencode" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "opencode"; then
   # Before asking anything: there's no point confirming an install that
   # can't happen here.
   case "$(dpkg --print-architecture)" in

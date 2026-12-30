@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "herdr-app" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "herdr-app"; then
   /usr/share/ohmydebn/bin/ohmydebn-launch-floating-terminal-with-presentation "Herdr" /usr/share/ohmydebn/bin/ohmydebn-herdr-app-install
 fi
 
@@ -42,7 +42,7 @@ stop_unreachable_core() {
   pkill -KILL -u "$uid" -x herdr-core || true
 }
 
-if dpkg -s "herdr-app" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "herdr-app"; then
   stop_unreachable_core
   exec /usr/bin/herdr-app "$@"
 fi

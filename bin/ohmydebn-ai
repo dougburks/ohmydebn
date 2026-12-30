@@ -40,7 +40,7 @@ resolve() {
       ;;
     esac
   fi
-  if dpkg -s ohmydebn-opencode-cli >/dev/null 2>&1; then
+  if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed ohmydebn-opencode-cli; then
     echo opencode
   fi
 }

@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-if ! dpkg -s "ohmydebn-grok-build" >/dev/null 2>&1; then
+if ! /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-grok-build"; then
   /usr/share/ohmydebn/bin/ohmydebn-show-logo
   # A failed install would otherwise end the script here (set -e) and close
   # the terminal before its error could be read.
@@ -20,7 +20,7 @@ if ! dpkg -s "ohmydebn-grok-build" >/dev/null 2>&1; then
   /usr/share/ohmydebn/bin/ohmydebn-show-done
 fi
 
-if dpkg -s "ohmydebn-grok-build" >/dev/null 2>&1; then
+if /usr/share/ohmydebn/bin/ohmydebn-pkg-installed "ohmydebn-grok-build"; then
   mkdir -p ~/grok-sessions && cd "$(mktemp -d ~/grok-sessions/session-XXXXXX)"
   export GROK_DISABLE_AUTOUPDATER=1
   # No product analytics, usage metrics or crash reports, unless the user
